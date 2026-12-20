@@ -111,9 +111,10 @@ SYGNAL bridges **both sides of highway safety** inside one synchronized platform
 - **For Drivers (`/driver`):** Real-time maps, direction-filtered hazard alerts, live fog/weather warnings, spoken bilingual alerts, and safe pull-over routing.
 - **For Highway Authorities (`/dashboard/corridor`, `/dashboard/risk`, `/dashboard/recommendations`):** End-to-end **Upstream → Midstream → Downstream** camera monitoring, computer-vision clip processing (`YOLOv8 + OpenCV`), consolidated **Groq AI (`openai/gpt-oss-120b`)** risk assessments fused with live **OpenWeather** observations, and **human-in-the-loop operator action tracking** backed by **Amazon RDS PostgreSQL**.
 
-#### Step A — Three-Camera Pipeline Input (`/dashboard/corridor`)
-![Three-Camera Corridor Monitoring](docs/screenshots/07-corridor-cameras.png)
-> **Sequential upload & gating:** Operators upload clips for `Camera 1 · KM 12 Gantry` (Upstream), `Camera 2 · KM 18 Overpass` (Midstream), and `Camera 3 · KM 21 Basin Entry` (Downstream). Clips are stored via **Amazon S3** (`s3.ts` with local fallback), and **Run Corridor Analysis** unlocks only after all 3 clips finish CV processing.
+#### Step A — Three-Camera Pipeline Input & YOLO/OpenCV Detections (`/dashboard/corridor` & `/dashboard/cameras/[cameraId]`)
+![Three-Camera Corridor Monitoring](docs/screenshots/07-corridor-cameras-pipeline.jpg)
+![Latest YOLO and OpenCV Detections](docs/screenshots/07b-yolo-detections.jpg)
+> **Sequential upload, real YOLO/OpenCV processing & gating:** Operators upload clips for `Camera 1 · KM 12 Gantry` (Upstream), `Camera 2 · KM 18 Overpass` (Midstream), and `Camera 3 · KM 21 Basin Entry` (Downstream). Each clip is processed by `backend/video_analyzer.py` (`YOLOv8 + OpenCV`), producing bounding-box evidence frames (`00:01`–`00:07`), vehicle counts (`34` detections), movement trends (`Slowing`, `Sudden Slowing`), and density (`2.27 veh/frame`). **Run Corridor Analysis** unlocks only after all 3 clips reach `3 / 3 Completed`.
 
 #### Step B — Real Consolidated Groq AI Risk Assessment Output (`/dashboard/risk`)
 ![Consolidated Groq Corridor Risk Assessment Results](docs/screenshots/19-corridor-groq-results.png)
@@ -192,6 +193,11 @@ SYGNAL bridges **both sides of highway safety** inside one synchronized platform
   [`backend/lambda/detector/setup-own-account.sh`](backend/lambda/detector/setup-own-account.sh) provisions the DynamoDB table (with TTL enabled), Lambda execution role, `sygnal-detector` function (`nodejs22.x`, `512 MB`), and least-privilege `sygnal-recorder` IAM user in **4 automated steps** in `ap-south-1` (Mumbai).
 - **Non-Blocking RDS Write-Through (49× Faster Live Demo Polling):**
   In commit `6e9aec0`, simulation reads and ticks in `operations-store.ts` & `simulation-service.ts` were decoupled from synchronous cross-region `us-east-1` RDS round-trips using background write-through + throttled `2 s` persistence, cutting `GET /api/ahead/demo/runs` latency from **`2,498 ms` → `50.9 ms`** while keeping durable RDS persistence intact.
+- **Live CloudWatch, DynamoDB & Telegram Alert Proof (`acc-62d51278`):**
+  ![AWS Lambda CloudWatch Crash Detection Log](docs/screenshots/18b-lambda-cloudwatch.jpg)
+  ![Amazon DynamoDB sygnal-alerts Table Entry](docs/screenshots/18c-dynamodb-alerts.png)
+  ![Live Bilingual Telegram Patrol Dispatch & Driver Warnings](docs/screenshots/18-telegram-patrol-dispatch.jpg)
+  *End-to-end live trace for alert `acc-62d51278` at `NH-XX km 24.2 Southbound`: **AWS Lambda (`sygnal-detector`, `ap-south-1`)** logs `ACCIDENT DETECTED at km 24.2 | 4 vehicles stopped`, persists the 60s-TTL lock to **Amazon DynamoDB (`sygnal-alerts`)**, and dispatches bilingual English/Hindi driver warnings, safe-stop advisories, and patrol dispatch alerts via **n8n → Telegram**.*
 - **Live AWS Health Verification Inside the App:**
   ![System Settings & AWS Integration Status](docs/screenshots/10-settings-aws.png)
   *`/dashboard/settings` live screenshot verifying **Amazon RDS PostgreSQL: Connected**, **Amazon S3 Video Storage: Connected (`aws-winter-hack`)**, **Mappls Web Maps SDK v3.0: Configured**, **OpenWeather API: Configured**, **Groq Reasoning Engine (`openai/gpt-oss-120b`): Configured**, and honest **Camera Speed Calibration: Uncalibrated** reporting. Zero credentials are ever exposed in the UI.*
