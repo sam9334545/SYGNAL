@@ -16,7 +16,10 @@ Built for **WeMakeDevs × AWS Winter Hacks**
 
 ![SYGNAL Landing Hero](docs/screenshots/01-landing-editorial.jpg)
 
-**Demo Video:** [Watch SYGNAL End-to-End Demo on YouTube](https://www.youtube.com/watch?v=M2sf0mwvx34)
+| Resource | Link |
+| --- | --- |
+| **Live Deployed App (AWS Amplify)** | https://sygnal.amplify.app/ |
+| **Full Demo Video (YouTube)** | https://www.youtube.com/watch?v=M2sf0mwvx34 |
 
 </div>
 
