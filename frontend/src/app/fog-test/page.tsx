@@ -1313,9 +1313,13 @@ export default function FogTest() {
         )}
         {mode === "ready" && live.state === "ready" && <p className="fg-live">Live mode: this run uses the real detector and sends real Telegram messages.</p>}
         {mode === "scroll" && live.state === "failed" && <p className="fg-live">The real detector did not answer.</p>}
-        {view.ended && live.state === "found" && (
-          <a href="/dashboard" className="fg-button" style={{ left: "50%", bottom: "8%", transform: "translateX(-50%)", padding: "14px 30px", fontSize: 19, textDecoration: "none" }}>
-            Go to the control room
+        {view.ended && (
+          <a
+            href={live.state === "found" ? "/dashboard" : "/login"}
+            className="fg-button"
+            style={{ left: "50%", bottom: "8%", transform: "translateX(-50%)", padding: "14px 30px", fontSize: 19, textDecoration: "none" }}
+          >
+            {live.state === "found" ? "Go to the control room" : "Sign in to control room"}
           </a>
         )}
         {mode === "scroll" && !filming && (
