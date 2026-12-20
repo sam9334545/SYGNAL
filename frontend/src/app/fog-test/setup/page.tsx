@@ -71,14 +71,16 @@ export default function SetupPage() {
         </label>
         {error && <p role="alert" className="su-ready" style={{ color: "#ff8b86" }}>{error}</p>}
         <button type="submit">Start</button>
-        <p className="su-ready" role="status" style={{ color: check.state === "ready" ? "#5fe0a0" : check.state === "checking" ? "#a59c8f" : "#ffc46b" }}>
-          <i aria-hidden="true" />
-          {check.state === "ready" && "Control room signed in. Ready to go."}
-          {check.state === "checking" && "Checking the control room"}
-          {check.state === "offline" && "The control room is not answering."}
-          {check.state === "signed-out" && <span><a href="/login">Sign in to the control room</a> first.</span>}
-          {check.state === "wait" && `Last accident is too recent. Wait ${check.seconds} s.`}
-        </p>
+        {/* nothing is shown when all is well, so the video stays clean */}
+        {check.state !== "ready" && (
+          <p className="su-ready" role="status" style={{ color: check.state === "checking" ? "#a59c8f" : "#ffc46b" }}>
+            <i aria-hidden="true" />
+            {check.state === "checking" && "Checking the control room"}
+            {check.state === "offline" && "The control room is not answering."}
+            {check.state === "signed-out" && <span><a href="/login">Sign in to the control room</a> first.</span>}
+            {check.state === "wait" && `Last accident is too recent. Wait ${check.seconds} s.`}
+          </p>
+        )}
         <small>Cars are simulated. Detection runs on AWS and real Telegram messages are sent. Press P on the next screen.</small>
       </form>
       <div className="su-scene" aria-hidden="true">

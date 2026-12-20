@@ -34,7 +34,7 @@ code{background:#000;padding:2px 6px;border-radius:4px;font-size:.88em;overflow-
 <label><input type="checkbox" id="c3"><span>On the Mac, sign in to the control room and open each page once: <code>/intro</code>, <code>/fog-test/setup</code>, <code>/dashboard</code>, <code>/driver</code>, <code>/dashboard/incidents</code>.</span></label>
 <label><input type="checkbox" id="c4"><span>Make the browser full screen and turn on Do Not Disturb. Clear the old messages out of view in Telegram.</span></label>
 <label><input type="checkbox" id="c5"><span>On the second laptop, start the live log just before the run. It stops by itself after 15 idle minutes.</span></label>
-<label><input type="checkbox" id="c6"><span>The setup page shows a green "Ready to go".</span></label></div></section>
+<label><input type="checkbox" id="c6"><span>The setup page shows no warning under Start.</span></label></div></section>
 
 <div class="band"><section id="aws"><h2>What to open in AWS</h2><p>Choose the Region Asia Pacific (Mumbai), <code>ap-south-1</code>, at the top right. Zoom the browser to about 150% so the text can be read.</p><div class="two">
 <div><h3>Window A: the live log</h3><ol><li>Open CloudWatch, then Logs, then Live tail.</li><li>Choose the log group <code>/aws/lambda/sygnal-detector</code>.</li><li>In the filter box type <code>ACCIDENT</code> in capitals. Now only real detections appear.</li><li>Press Start and leave it running.</li></ol><p>At the crash, one line appears like this:</p><p><code>ACCIDENT DETECTED at km 24.0 | 4 vehicles stopped | saved as acc-1a2b3c4d</code></p><p class="dim">The ID at the end is different each time. It matches the film and the table, so keep it readable.</p></div>
@@ -67,7 +67,7 @@ code{background:#000;padding:2px 6px;border-radius:4px;font-size:.88em;overflow-
 const S=[
 ["s0","0:00 – 0:06","Open <code>/intro</code> in full screen. SYGNAL draws itself on white with the team names. Press <strong>R</strong> to replay. <strong>Scroll</strong> or press <strong>Enter</strong> to fade into the setup page. For the next shot, record the homepage separately (press <strong>H</strong> here) and cut it in.",["*Start recording, then press R.","Hello, AWS team. We are SYGNAL."]],
 ["s1","0:06 – 0:20","The homepage, top of the page. Scroll slowly, or hold still.",["Every winter, fog turns Indian highways blind.","One car stops, and the cars behind have no idea. By the time a driver sees the tail lights, it's too late to brake.","This is the problem we solve."]],
-["s2","0:20 – 0:28","Setup page: road, km 24, the green \"Ready to go\". Press Start.",["We'll simulate one crash, at kilometre 24.","The detection and every message after it are live."]],
+["s2","0:20 – 0:28","Setup page: road, km 24, no warning under Start. Press Start.",["We'll simulate one crash, at kilometre 24.","The detection and every message after it are live."]],
 ["s3","0:28 – 0:38","The film: the drive, the crash, then black.",["*Say nothing until the screen goes black.","Nobody warned this driver."]],
 ["","0:38 – 0:46","Coordinates rise to the tower.",["Phone towers can already tell where phones are.","Here, four phones doing 72 suddenly stop moving."]],
 ["","0:46 – 1:00","The SYGNAL office. Show the live AWS log small in a corner as the line appears. No Telegram message arrives yet.",["That pattern goes to AWS Lambda, running right now. It calls it an accident.","DynamoDB saves the alert and blocks repeats. The highway authority is told at the same moment as the driver.","And only the cars behind get a warning."]],
