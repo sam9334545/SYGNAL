@@ -88,6 +88,82 @@ flowchart LR
     IAM -.-> POL
 ```
 
+---
+
+## Visual Feature Tour
+
+SYGNAL is a **complete dual-interface highway safety system** serving both **drivers on the road** (`/driver` — live navigation, weather warnings, and safe pull-over routing) and **highway authorities in the control room** (`/dashboard/*` — night-highway live wall, 3-camera CV corridor analysis, Groq AI risk reasoning, incident management, and action tracking).
+
+### 1. Control Room Night-Highway Live Wall (`/dashboard`)
+![Control Room Night-Highway Live Wall](docs/screenshots/05-control-room-road.png)
+> **Authority interface — live operations overview:** Full-screen dark operations wall (`RoadWall.tsx`) rendering simulated night traffic moving along **NH-XX (km 10–46)** with glowing headlight cones, labeled pull-over infrastructure (*Parking*, *Fuel, rest bay*, *Police post*, *Service plaza*, *Toll, hospital*), live clock & **OpenWeather** readout (`16°C, overcast clouds, Visibility 10 km`), the **Latest accidents** feed pulled from **Amazon RDS** (showing linked DynamoDB ID `A1-E-14.5`), and the prominent **Run the demo** button. When an active accident triggers, the wall flashes red and opens the full `AccidentPopup.tsx` timeline with **Amazon Polly** readout.
+
+### 2. Driver Navigation Cockpit — Satellite View & Live Demo (`/driver`)
+![Driver Cockpit Satellite Live Demo](docs/screenshots/11-driver-demo-satellite.png)
+> **Driver interface — live maps & early warning:** Flagship keyless automotive cockpit (`DriverLiveMap.tsx` + `DriverNavigationClient.tsx` + `driver-cockpit.css`) running a coordinated simulation in **real time over SSE**:
+> - **Map:** Default keyless **Esri Satellite** imagery with place/boundary labels (`OSM`, `Streets`, `Dark`, `Satellite`, `Corridor ON`, `SB + NB`, `Pin Dest`, `Schematic` controls). Shows Zone B fog-basin overlay, red/gray exact polyline split right under the vehicle arrow tip, labeled camera pills (`C3 · KM 21`, `C4 · KM 24`), `FILTERED · NB` opposite-lane rejection badge, and floating **distance-tagged safe pull-over pins** (`Fuel · 590 m`, `Police · 5.6 km`).
+> - **Speed Controls (new in `6e9aec0`):** `1×` / `2×` / `4×` selector pill inside the floating bottom dock paired with `60 fps` `requestAnimationFrame` vehicle glide and `150 ms` server ticks.
+> - **Right Panel:** High-contrast Destination Search, **`DEMO` Safe Pull-Over Stops** with one-tap **`Route`** redirection, **`LIVE` Open-Meteo Route Weather** card (`12.8°C`, `4.6 km` visibility, `91%` humidity, `7 km/h` wind), and **Active Hazards Ahead** chips.
+
+### 3. Full-System Highlight: Three-Camera Corridor Monitoring, CV Output & Groq Authority Control (`/dashboard/corridor` → `/dashboard/risk` → `/dashboard/recommendations`)
+
+SYGNAL bridges **both sides of highway safety** inside one synchronized platform:
+- **For Drivers (`/driver`):** Real-time maps, direction-filtered hazard alerts, live fog/weather warnings, spoken bilingual alerts, and safe pull-over routing.
+- **For Highway Authorities (`/dashboard/corridor`, `/dashboard/risk`, `/dashboard/recommendations`):** End-to-end **Upstream → Midstream → Downstream** camera monitoring, computer-vision clip processing (`YOLOv8 + OpenCV`), consolidated **Groq AI (`openai/gpt-oss-120b`)** risk assessments fused with live **OpenWeather** observations, and **human-in-the-loop operator action tracking** backed by **Amazon RDS PostgreSQL**.
+
+#### Step A — Three-Camera Pipeline Input (`/dashboard/corridor`)
+![Three-Camera Corridor Monitoring](docs/screenshots/07-corridor-cameras.png)
+> **Sequential upload & gating:** Operators upload clips for `Camera 1 · KM 12 Gantry` (Upstream), `Camera 2 · KM 18 Overpass` (Midstream), and `Camera 3 · KM 21 Basin Entry` (Downstream). Clips are stored via **Amazon S3** (`s3.ts` with local fallback), and **Run Corridor Analysis** unlocks only after all 3 clips finish CV processing.
+
+#### Step B — Real Consolidated Groq AI Risk Assessment Output (`/dashboard/risk`)
+![Consolidated Groq Corridor Risk Assessment Results](docs/screenshots/19-corridor-groq-results.png)
+> **Live RDS-persisted output from completed 3-camera analyses (`Zone B · cor-dab22c3f` and `Zone A · cor-02d45f13`, model `openai/gpt-oss-120b`):**
+> - **Zone B — Fog Basin Corridor (`RISK: MODERATE`, `CONFIDENCE: LOW`):** Cross-camera comparison detects **sudden slowing on midstream Cam-5** (`1.42 veh/frame`) and **brief queue formation on downstream Cam-6** (`2.27 veh/frame`) while live OpenWeather reads `16.9°C`, `10 km` visibility (`Weather Risk: LOW`).
+> - **Zone A — North Approach (`RISK: MODERATE`, `CONFIDENCE: MEDIUM`):** Identifies a downstream-propagating disturbance near **KM 21 Basin Entry (`Cam-3`)**, issuing actionable recommendations (*Activate VMS signage*, *Deploy patrol unit*, *Schedule camera maintenance*, *Implement temporary ramp metering*).
+> - **Expanded Section 4 — Evidence & Data Reliability:** Demonstrates SYGNAL's strict engineering honesty — explicitly flagging motion blur/defocus (`100%` of sampled frames on Zone B) and refusing to fabricate absolute `km/h` speeds on uncalibrated cameras.
+
+#### Step C — Post-Analysis Operator Actions & Verified Decisions (`/dashboard/recommendations`)
+![Post-Analysis Operator Actions and Approvals](docs/screenshots/20-corridor-actions.png)
+> **Actionable authority control loop after analysis completes:** Shows the live status of each Groq-generated recommendation after control-room review and audit logging in **Amazon RDS PostgreSQL**:
+> - **Zone B:** *Increase real-time monitoring of Camera 5 and Camera 6 feeds* → **`HIGH · APPROVED`**
+> - **Zone A:** *Deploy a patrol unit to visually verify conditions at the basin entry.* → **`MEDIUM · COMPLETED`**
+> - Remaining measures stay queued as **`PENDING`** until approved, assigned, completed, or dismissed (with mandatory operator note/reason stored in `audit_events`).
+
+*(Note: On this local Windows laptop the optional Python `cv2`/`ultralytics` worker is not installed, so screenshots **B** and **C** display the real, already-processed 3-camera corridor sessions and Groq assessments retrieved live from Amazon RDS PostgreSQL.)*
+
+### 4. Coordinated Live Demo Control Room & System Trace (`/dashboard/demo`)
+![Live Demo Control Room and System Trace](docs/screenshots/14-live-demo-trace.png)
+> **What it shows:** Full-page operator console synchronized with `/driver` over **Server-Sent Events (`SSE Live Stream`)** and backed by **Amazon RDS PostgreSQL** (`Store: RDS PostgreSQL`). Displays the shared run clock (`COMPLETED · Run ID: run-6ab967c4 · 56.0s / 56s`), synchronized schematic corridor map, **How AHEAD Works** chronological backend trace (`64 events` proving direction-aware matching, freshness verification, and honest uncertainty), **Correlated Hazards (`66`)**, **Route-Relevant Driver Warnings Dispatched (`7`)**, and **Suggested Safe Pull-Over Stops (`5`)**.
+
+### 5. Incident Queue (`/dashboard/incidents`)
+![Control Room Incidents Queue](docs/screenshots/06-incidents.png)
+> **What it shows:** Unified incident queue backed by **Amazon RDS PostgreSQL**. Displays the latest actionable events first (`Possible queue formation`, `Traffic slowing ahead`, `Reduced visibility indicator`) with honest uncalibrated confidence disclosures and `simulated` labels, collapses older history (`▸ Earlier (124)`), and separates **Hazards found in camera video** below.
+
+### 6. Weather Intelligence & 12-Hour Live Forecasts (`/dashboard/weather`)
+![Weather Intelligence Full Page](docs/screenshots/08-weather-intelligence.png)
+> **What it shows:** Full-page capture in SYGNAL's layered obsidian, crimson, headlight-gold, patrol-blue, and cleared-emerald palette:
+> - **Section 1 — Measured Zone Observations (`OpenWeather` Live API):** Temperature card (`15.6°C`) with thermal bar, radial SVG **Visibility & Fog gauge** (`10.0 km`, `100%`), Humidity & Rain bar (`38%`, `0 mm/h`), and rotating SVG **Wind Telemetry compass** (`1.7 m/s SW`).
+> - **Section 2 — Next 12 Hours (`Open-Meteo` Live):** Interactive hover **Visibility & Fog Thresholds** area chart (dashed `1 km` fog & `2.5 km` mist lines, 12h min `3.7 km`), **Temperature & Humidity Profile** spline/bar overlay, and **12-Hour Wind Speed (km/h) & Rain Timeline** (peak `7.3 km/h`).
+> - **Section 3 — Groq Highway Weather Safety Assessment (`openai/gpt-oss-120b`):** `LOW → MODERATE → HIGH → CRITICAL` risk spectrum meter, executive summary, and color-coded cards for Identified Road Hazards, Driving & Speed Precautions, Recommended Operator Actions, and Suggested Driver Advisories.
+
+### 7. History & Audit Trail (`/dashboard/history`)
+![History and Audit Log](docs/screenshots/09-history-audit.png)
+> **What it shows:** Durable operational history pulled directly from **Amazon RDS PostgreSQL** (`corridor_sessions` and `audit_events` tables). Logs every **Groq Weather Safety Analysis**, **Operator Action** (`[COMPLETED] Action Marked as Done` with actor & priority reason), and **Camera Clip Upload**, tagged transparently with its source badge (`Actual API Data`, `Operator-Reported`, `Uploaded Video Analysis`).
+
+### 8. Editorial Landing & Interactive Story (`/`)
+![SYGNAL Landing Hero](docs/screenshots/01-landing-editorial.jpg)
+> **What it shows:** Editorial hero presenting SYGNAL's core promise (*"Warn the cars behind — 250 to 300 metres before they could see it. No app needed."*), a live-style mobile lock-screen preview stacking a **Dense fog advisory** and **SYGNAL accident alert**, and direct entry buttons to **Open AHEAD** (`/dashboard` / `/login`) and **Watch the demo** (`/intro`). Scrolls down into cited MoRTH/PIB crash statistics, a Three.js 3D fog simulation, the interactive 7-step flow explorer, and the live **Built on AWS** diagram above.
+
+### 9. Animated Presentation Intro (`/intro`)
+![SYGNAL Animated Intro Screen](docs/screenshots/02-intro.png)
+> **What it shows:** White-canvas opening title sequence that draws the red `SYGNAL` wordmark stroke-by-stroke, displays *"Warn the cars behind."*, greets the hackathon judges (*"Hello, AWS team."*), and credits the four team members with their exact roles. Pressing Scroll, Enter, Space, or clicking cross-fades cleanly via CSS `@view-transition` into `/fog-test/setup`.
+
+### 10. Role-Aware Sign-In (`/login`)
+![SYGNAL Role-Aware Login](docs/screenshots/04-login.png)
+> **What it shows:** Cohesive SYGNAL red/white/obsidian login screen with **HMAC-signed HTTP-only session cookies** and server-side RBAC scoping. Includes one-click demo accounts for **Highway Control Room Admin** (`admin@ahead.demo` — Zones A, B, C), **Zone A Operator** (`zone-a@ahead.demo` — Cameras 1–3), **Zone B Operator** (`zone-b@ahead.demo` — Cameras 4–6), and **Driver / Public User** (`driver@ahead.demo`).
+
+---
+
 ### AWS Service-by-Service Matrix
 
 | AWS Service | Status | Exact Repo File(s) | SDK / Config / Env Vars | Exact Role & Why We Used It |
@@ -119,72 +195,6 @@ flowchart LR
 - **Live AWS Health Verification Inside the App:**
   ![System Settings & AWS Integration Status](docs/screenshots/10-settings-aws.png)
   *`/dashboard/settings` live screenshot verifying **Amazon RDS PostgreSQL: Connected**, **Amazon S3 Video Storage: Connected (`aws-winter-hack`)**, **Mappls Web Maps SDK v3.0: Configured**, **OpenWeather API: Configured**, **Groq Reasoning Engine (`openai/gpt-oss-120b`): Configured**, and honest **Camera Speed Calibration: Uncalibrated** reporting. Zero credentials are ever exposed in the UI.*
-
----
-
-## Visual Feature Tour
-
-Every major screen in SYGNAL was captured live from `http://localhost:3001` (branch `main`) and ordered **main operational features first** — starting with real-time **Driver Navigation & Maps**, the **Control Room**, **Incident & Camera CV pipelines**, and **Weather Intelligence**, followed by the landing/intro pages and authentication/RBAC views.
-
-### 1. Driver Navigation Cockpit — Satellite View & Live Demo (`/driver`)
-![Driver Cockpit Satellite Live Demo](docs/screenshots/11-driver-demo-satellite.png)
-> **What it shows:** Flagship keyless automotive cockpit (`DriverLiveMap.tsx` + `DriverNavigationClient.tsx` + `driver-cockpit.css`) running a coordinated simulation in **real time over SSE**:
-> - **Map:** Default keyless **Esri Satellite** imagery with place/boundary labels (`OSM`, `Streets`, `Dark`, `Satellite`, `Corridor ON`, `SB + NB`, `Pin Dest`, `Schematic` controls). Shows Zone B fog-basin overlay, red/gray exact polyline split right under the vehicle arrow tip, labeled camera pills (`C3 · KM 21`, `C4 · KM 24`), `FILTERED · NB` opposite-lane rejection badge, and floating **distance-tagged safe pull-over pins** (`Fuel · 590 m`, `Police · 5.6 km`).
-> - **Speed Controls (new in `6e9aec0`):** `1×` / `2×` / `4×` selector pill inside the floating bottom dock paired with `60 fps` `requestAnimationFrame` vehicle glide and `150 ms` server ticks.
-> - **Right Panel:** High-contrast Destination Search, **`DEMO` Safe Pull-Over Stops** with one-tap **`Route`** redirection, **`LIVE` Open-Meteo Route Weather** card (`12.8°C`, `4.6 km` visibility, `91%` humidity, `7 km/h` wind), and **Active Hazards Ahead** chips.
-
-### 2. Driver Navigation Cockpit — Live India-Wide Turn-by-Turn Routing (`/driver` → `Sakchi`)
-![Driver Cockpit Live Sakchi OSRM Navigation](docs/screenshots/13-driver-sakchi-nav.png)
-> **What it shows:** Real-world **keyless driving navigation** searching **`Sakchi` (Jamshedpur)** via **Nominatim (OSM)** and routing **`1,231 km` (`14 hr 45 min`)** via **OSRM** (`steps=true&alternatives=true`) on **Esri Streets** tiles:
-> - Draws the primary **red route** and clickable dashed **alternate route** (`Alt 2: 15 hr 6 min · 1241 km`).
-> - Displays the open **`Steps (51)`** turn-by-turn maneuver list with directional arrows, live **Open-Meteo** weather chip (`13°C · Overcast · Vis 4.6 km`), and **Find Safe Stops** powered by real bounded Nominatim searches.
-
-### 3. Control Room Night-Highway Live Wall (`/dashboard`)
-![Control Room Night-Highway Live Wall](docs/screenshots/05-control-room-road.png)
-> **What it shows:** Full-screen dark operations wall (`RoadWall.tsx`) rendering simulated night traffic moving along **NH-XX (km 10–46)** with glowing headlight cones, labeled pull-over infrastructure (*Parking*, *Fuel, rest bay*, *Police post*, *Service plaza*, *Toll, hospital*), live clock & **OpenWeather** readout (`16°C, overcast clouds, Visibility 10 km`), the **Latest accidents** feed pulled from **Amazon RDS** (showing linked DynamoDB ID `A1-E-14.5`!), and the prominent **Run the demo** button. When an active accident triggers, the wall flashes red and opens the full `AccidentPopup.tsx` timeline with **Amazon Polly** readout.
-
-### 4. Coordinated Live Demo Control Room & System Trace (`/dashboard/demo`)
-![Live Demo Control Room and System Trace](docs/screenshots/14-live-demo-trace.png)
-> **What it shows:** Full-page operator console synchronized with `/driver` over **Server-Sent Events (`SSE Live Stream`)** and backed by **Amazon RDS PostgreSQL** (`Store: RDS PostgreSQL`). Displays the shared run clock (`COMPLETED · Run ID: run-6ab967c4 · 56.0s / 56s`), synchronized schematic corridor map, **How AHEAD Works** chronological backend trace (`64 events` proving direction-aware matching, freshness verification, and honest uncertainty), **Correlated Hazards (`66`)**, **Route-Relevant Driver Warnings Dispatched (`7`)**, and **Suggested Safe Pull-Over Stops (`5`)**.
-
-### 5. Incident Queue (`/dashboard/incidents`)
-![Control Room Incidents Queue](docs/screenshots/06-incidents.png)
-> **What it shows:** Unified incident queue backed by **Amazon RDS PostgreSQL**. Displays the latest actionable events first (`Possible queue formation`, `Traffic slowing ahead`, `Reduced visibility indicator`) with honest uncalibrated confidence disclosures and `simulated` labels, collapses older history (`▸ Earlier (124)`), and separates **Hazards found in camera video** below.
-
-### 6. Three-Camera Corridor Monitoring & CV Analysis (`/dashboard/corridor`)
-![Three-Camera Corridor Monitoring](docs/screenshots/07-corridor-cameras.png)
-> **What it shows:** Sequential **Upstream → Midstream → Downstream** camera pipeline (`Camera 1 · KM 12 Gantry`, `Camera 2 · KM 18 Overpass`, `Camera 3 · KM 21 Basin Entry`). Operators upload clips (stored via **Amazon S3** `s3.ts` with local fallback), inspect individual feeds, and unlock **Run Corridor Analysis** (`YOLOv8 + OpenCV` Python FastAPI worker + **Groq** consolidated reasoning) only once all 3 clips finish processing.
-
-### 7. Weather Intelligence & 12-Hour Live Forecasts (`/dashboard/weather`)
-![Weather Intelligence Full Page](docs/screenshots/08-weather-intelligence.png)
-> **What it shows:** Full-page capture in SYGNAL's layered obsidian, crimson, headlight-gold, patrol-blue, and cleared-emerald palette:
-> - **Section 1 — Measured Zone Observations (`OpenWeather` Live API):** Temperature card (`15.6°C`) with thermal bar, radial SVG **Visibility & Fog gauge** (`10.0 km`, `100%`), Humidity & Rain bar (`38%`, `0 mm/h`), and rotating SVG **Wind Telemetry compass** (`1.7 m/s SW`).
-> - **Section 2 — Next 12 Hours (`Open-Meteo` Live):** Interactive hover **Visibility & Fog Thresholds** area chart (dashed `1 km` fog & `2.5 km` mist lines, 12h min `3.7 km`), **Temperature & Humidity Profile** spline/bar overlay, and **12-Hour Wind Speed (km/h) & Rain Timeline** (peak `7.3 km/h`).
-> - **Section 3 — Groq Highway Weather Safety Assessment (`openai/gpt-oss-120b`):** `LOW → MODERATE → HIGH → CRITICAL` risk spectrum meter, executive summary, and color-coded cards for Identified Road Hazards, Driving & Speed Precautions, Recommended Operator Actions, and Suggested Driver Advisories.
-
-### 8. History & Audit Trail (`/dashboard/history`)
-![History and Audit Log](docs/screenshots/09-history-audit.png)
-> **What it shows:** Durable operational history pulled directly from **Amazon RDS PostgreSQL** (`corridor_sessions` and `audit_events` tables). Logs every **Groq Weather Safety Analysis**, **Operator Action** (`[COMPLETED] Action Marked as Done` with actor & priority reason), and **Camera Clip Upload**, tagged transparently with its source badge (`Actual API Data`, `Operator-Reported`, `Uploaded Video Analysis`).
-
-### 9. Editorial Landing & Interactive Story (`/`)
-![SYGNAL Landing Hero](docs/screenshots/01-landing-editorial.jpg)
-> **What it shows:** Editorial hero presenting SYGNAL's core promise (*"Warn the cars behind — 250 to 300 metres before they could see it. No app needed."*), a live-style mobile lock-screen preview stacking a **Dense fog advisory** and **SYGNAL accident alert**, and direct entry buttons to **Open AHEAD** (`/dashboard` / `/login`) and **Watch the demo** (`/intro`). Scrolls down into cited MoRTH/PIB crash statistics, a Three.js 3D fog simulation, the interactive 7-step flow explorer, and the live **Built on AWS** diagram above.
-
-### 10. Animated Presentation Intro (`/intro`)
-![SYGNAL Animated Intro Screen](docs/screenshots/02-intro.png)
-> **What it shows:** White-canvas opening title sequence that draws the red `SYGNAL` wordmark stroke-by-stroke, displays *"Warn the cars behind."*, greets the hackathon judges (*"Hello, AWS team."*), and credits the four team members with their exact roles. Pressing Scroll, Enter, Space, or clicking cross-fades cleanly via CSS `@view-transition` into `/fog-test/setup`.
-
-### 11. Live Demo Configurator (`/fog-test/setup`)
-![Fog-Test Demo Setup Screen](docs/screenshots/03-fog-test-setup.png)
-> **What it shows:** Highway milestone configurator where the presenter chooses the **Highway** (`NH-XX`), **Kilometre** (`24`), **Direction** (`Southbound`), and optional nearest place before launching the live fog-crash film. Displays an honest readiness indicator (*"Sign in to the control room first"* → turns green once authenticated) and explicitly states *"Cars are simulated. Detection runs on AWS and real Telegram messages are sent."*
-
-### 12. Role-Aware Sign-In (`/login`)
-![SYGNAL Role-Aware Login](docs/screenshots/04-login.png)
-> **What it shows:** Cohesive SYGNAL red/white/obsidian login screen with **HMAC-signed HTTP-only session cookies** and server-side RBAC scoping. Includes one-click demo accounts for **Highway Control Room Admin** (`admin@ahead.demo` — Zones A, B, C), **Zone A Operator** (`zone-a@ahead.demo` — Cameras 1–3), **Zone B Operator** (`zone-b@ahead.demo` — Cameras 4–6), and **Driver / Public User** (`driver@ahead.demo`).
-
-### 13. Server-Side RBAC Protection (`403 · Scope Restricted`)
-![403 Scope Restricted Access Denied Screen](docs/screenshots/17-access-denied-403.png)
-> **What it shows:** Verified by logging in as `driver@ahead.demo` and navigating to `/dashboard/demo`. The server blocks access and renders the theme-matched `AccessDenied.tsx` screen (*"403 · Scope Restricted — Simulation Control Room Restricted"*) with quick navigation back to the user's authorized workspace, landing page, or sign-out.
 
 ---
 
