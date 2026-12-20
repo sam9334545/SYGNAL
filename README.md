@@ -127,7 +127,7 @@ flowchart LR
 Every major screen in SYGNAL was captured live from `http://localhost:3001` (branch `main`) to demonstrate exactly what each feature does, whether its data is **live** or **simulated**, and which backend/AWS service powers it.
 
 ### 1. Editorial Landing & Interactive Story (`/`)
-![SYGNAL Landing Hero](docs/screenshots/01-landing.png)
+![SYGNAL Landing Hero](docs/screenshots/01-landing-editorial.jpg)
 > **What it shows:** Editorial hero presenting SYGNAL's core promise (*"Warn the cars behind — 250 to 300 metres before they could see it. No app needed."*), a live-style mobile lock-screen preview stacking a **Dense fog advisory** and **SYGNAL accident alert**, and direct entry buttons to **Open AHEAD** (`/dashboard` / `/login`) and **Watch the demo** (`/intro`). Scrolls down into cited MoRTH/PIB crash statistics, a Three.js 3D fog simulation, the interactive 7-step flow explorer, and the live **Built on AWS** diagram above.
 
 ### 2. Animated Presentation Intro (`/intro`)
