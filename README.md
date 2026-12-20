@@ -15,6 +15,7 @@ Built for **WeMakeDevs × AWS Winter Hacks**
 [![Watch Demo on YouTube](https://img.shields.io/badge/YouTube-Watch_Full_Demo-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=M2sf0mwvx34)
 
 ![SYGNAL Landing Hero](docs/screenshots/01-landing-editorial.jpg)
+![Driver Lock-Screen and Map Delivery](docs/screenshots/01b-landing-delivery.jpg)
 
 | Resource | Link |
 | --- | --- |
@@ -104,6 +105,10 @@ SYGNAL is a **complete dual-interface highway safety system** serving both **dri
 ![Control Room Night-Highway Live Wall](docs/screenshots/05-control-room-road.png)
 > **Authority interface — live operations overview:** Full-screen dark operations wall (`RoadWall.tsx`) rendering simulated night traffic moving along **NH-XX (km 10–46)** with glowing headlight cones, labeled pull-over infrastructure (*Parking*, *Fuel, rest bay*, *Police post*, *Service plaza*, *Toll, hospital*), live clock & **OpenWeather** readout (`16°C, overcast clouds, Visibility 10 km`), the **Latest accidents** feed pulled from **Amazon RDS** (showing linked DynamoDB ID `A1-E-14.5`), and the prominent **Run the demo** button. When an active accident triggers, the wall flashes red and opens the full `AccidentPopup.tsx` timeline with **Amazon Polly** readout.
 
+![Control Room Accident Detected Popup](docs/screenshots/05b-accident-popup.jpg)
+![Control Room Accident Watch Console](docs/screenshots/05c-accident-watch.jpg)
+> **Automated crash detection & multi-channel dispatch (`/dashboard` popup & `/dashboard/accident`):** Shows the live **Accident Detected** overlay (`NH-XX km 24 Southbound`, `4 vehicles stopped in fog`, safe stop at `km 22`, police post `3 km away`, **Send patrol** & **Play voice** via Amazon Polly) alongside **Accident Watch**, displaying the 300 m upstream warning zone, `n8n accepted it (HTTP 200)` authority/driver Telegram confirmations, and the bilingual EN/HI driver lock-screen alert.
+
 ### 2. Driver Navigation Cockpit — Satellite View & Live Demo (`/driver`)
 ![Driver Cockpit Satellite Live Demo](docs/screenshots/11-driver-demo-satellite.png)
 > **Driver interface — live maps & early warning:** Flagship keyless automotive cockpit (`DriverLiveMap.tsx` + `DriverNavigationClient.tsx` + `driver-cockpit.css`) running a coordinated simulation in **real time over SSE**:
@@ -159,6 +164,7 @@ SYGNAL bridges **both sides of highway safety** inside one synchronized platform
 
 ### 8. Editorial Landing & Interactive Story (`/`)
 ![SYGNAL Landing Hero](docs/screenshots/01-landing-editorial.jpg)
+![Driver Lock-Screen and Map Delivery](docs/screenshots/01b-landing-delivery.jpg)
 > **What it shows:** Editorial hero presenting SYGNAL's core promise (*"Warn the cars behind — 250 to 300 metres before they could see it. No app needed."*), a live-style mobile lock-screen preview stacking a **Dense fog advisory** and **SYGNAL accident alert**, and direct entry buttons to **Open AHEAD** (`/dashboard` / `/login`) and **Watch the demo** (`/intro`). Scrolls down into cited MoRTH/PIB crash statistics, a Three.js 3D fog simulation, the interactive 7-step flow explorer, and the live **Built on AWS** diagram above.
 
 ### 9. Animated Presentation Intro (`/intro`)
@@ -168,6 +174,11 @@ SYGNAL bridges **both sides of highway safety** inside one synchronized platform
 ### 10. Role-Aware Sign-In (`/login`)
 ![SYGNAL Role-Aware Login](docs/screenshots/04-login.png)
 > **What it shows:** Cohesive SYGNAL red/white/obsidian login screen with **HMAC-signed HTTP-only session cookies** and server-side RBAC scoping. Includes one-click demo accounts for **Highway Control Room Admin** (`admin@ahead.demo` — Zones A, B, C), **Zone A Operator** (`zone-a@ahead.demo` — Cameras 1–3), **Zone B Operator** (`zone-b@ahead.demo` — Cameras 4–6), and **Driver / Public User** (`driver@ahead.demo`).
+
+### 11. Interactive 3D Fog-Crash Simulation (`/fog-test/setup` & `/fog-test`)
+![3D Night Fog Coordinates Telemetry](docs/screenshots/03-fog-test-setup-live.jpg)
+![3D Fog Crash Detection & Cell Tower Warning](docs/screenshots/15-fog-test-scene-live.jpg)
+> **What it shows:** Interactive Three.js 3D highway simulation demonstrating how SYGNAL ingests vehicle GPS coordinates (`0 km/h` sudden stop), runs **AWS Lambda** detection + **Amazon DynamoDB** repeat-blocking + **Amazon Polly** EN/HI voice synthesis, and broadcasts a 250–300 m upstream warning before approaching drivers enter the fog pile-up zone.
 
 ---
 
