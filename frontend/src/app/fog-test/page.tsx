@@ -899,8 +899,8 @@ const LIVE_CARS = [0.056, 0.05, 0.043, 0.046]; // km past the kilometre entered 
 const LIVE_SPEEDS = [CRUISE, CRUISE, 30, 0, 0];
 /** where in the tower shot the coordinates reach the office */
 const REACHED = TOWER + 22 * 0.31;
-/** where in the tower shot the warning light reaches the car behind; the shader flies it there by 0.96 */
-const TOUCHED = TOWER + 22 * 0.96;
+/** when the Telegram messages are sent: about 3 s before the light reaches the car (shot 0.96), so they land as it arrives */
+const SEND_AT = TOWER + 22 * 0.82;
 
 type Live = { state: "off" | "ready" | "signed-out" | "failed" | "found"; alertId?: string; lambda?: string; dynamo?: string; ticket?: string };
 
@@ -1100,7 +1100,7 @@ export default function FogTest() {
         asked = askDetector();
         void asked.then(setLive);
       }
-      if (isLive && asked && !rung && t >= TOUCHED) {
+      if (isLive && asked && !rung && t >= SEND_AT) {
         rung = true;
         void asked
           .then(async (found) => {
