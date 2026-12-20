@@ -1,15 +1,31 @@
+<div align="center">
+
 # SYGNAL — Fog-Crash Early-Warning & Highway Safety Platform
 
-> Built for **WeMakeDevs × AWS Winter Hacks**  
-> **Transparency note:** Some views use **live external services** (AWS Lambda detector, DynamoDB cooldown table, Amazon RDS PostgreSQL, Amazon Polly, OpenWeather, Open-Meteo, Groq, Nominatim/OSRM, and n8n/Telegram webhooks), while the 3D highway crash scenes, NH-XX demo corridor topology, and demo traffic streams are **simulated** for safe, repeatable demonstrations. Telecom cell-broadcast delivery is planned behind a pluggable adapter.
+**Warn the cars behind — 250 to 300 metres before they can see the crash in dense fog.**
+
+Built for **WeMakeDevs × AWS Winter Hacks**
+
+[![AWS Lambda](https://img.shields.io/badge/AWS-Lambda_(sygnal--detector)-FF9900?style=flat-square&logo=awslambda&logoColor=white)](#how--where-aws-is-used)
+[![Amazon DynamoDB](https://img.shields.io/badge/Amazon-DynamoDB_(60s_Cooldown)-4053D6?style=flat-square&logo=amazondynamodb&logoColor=white)](#how--where-aws-is-used)
+[![Amazon RDS](https://img.shields.io/badge/Amazon-RDS_PostgreSQL_(18_Tables)-527FFF?style=flat-square&logo=amazonrds&logoColor=white)](#how--where-aws-is-used)
+[![Amazon S3](https://img.shields.io/badge/Amazon-S3_Video_Storage-569A31?style=flat-square&logo=amazons3&logoColor=white)](#how--where-aws-is-used)
+[![Amazon Polly](https://img.shields.io/badge/Amazon-Polly_EN%2FHI_Voice-00A4A6?style=flat-square&logo=amazonwebservices&logoColor=white)](#how--where-aws-is-used)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16_App_Router-000000?style=flat-square&logo=nextdotjs&logoColor=white)](#6-technology-stack)
+
+![SYGNAL Landing Hero](docs/screenshots/01-landing.png)
+
+</div>
+
+> **Transparency note:** Some views run on **live cloud & external services** (AWS Lambda detector, Amazon DynamoDB cooldown table, Amazon RDS PostgreSQL, Amazon S3, Amazon Polly, OpenWeather, Open-Meteo, Groq LLM, Nominatim/OSRM, and n8n → Telegram webhooks), while the 3D highway crash scenes, NH-XX demo corridor topology, and demo traffic streams are **simulated** for safe, repeatable demonstrations. Telecom cell-broadcast delivery is planned behind a pluggable adapter.
 
 ---
 
 ## Table of Contents
 
-1. [Project Overview](#1-project-overview)
-2. [The Problem & Verified Context](#2-the-problem--verified-context)
-3. [Key Features Highlight](#3-key-features-highlight)
+1. [How & Where AWS Is Used (Cloud Architecture Spotlight)](#how--where-aws-is-used)
+2. [Visual Feature Tour (All 17 Screenshots Explained)](#visual-feature-tour)
+3. [Project Overview & The Problem](#3-project-overview--the-problem)
 4. [System Architecture](#4-system-architecture)
 5. [End-to-End Detection & Alert Flow](#5-end-to-end-detection--alert-flow)
 6. [Technology Stack](#6-technology-stack)
@@ -19,116 +35,182 @@
 10. [Local Setup & Development](#10-local-setup--development)
 11. [Environment Variables](#11-environment-variables)
 12. [AWS, Database & Automation Setup](#12-aws-database--automation-setup)
-13. [Verification & Smoke Tests](#13-verification--smoke-tests)
+13. [Verification, Performance & Smoke Tests](#13-verification-performance--smoke-tests)
 14. [Known Limitations & Roadmap](#14-known-limitations--roadmap)
 15. [Team & Credits](#15-team--credits)
 
 ---
 
-## 1. Project Overview
+## How & Where AWS Is Used
 
-**SYGNAL** is a full-stack **fog-crash early-warning, driver navigation, and highway operations platform** built to prevent multi-vehicle highway pile-ups in dense fog.
+**AWS is the backbone of SYGNAL's real-time detection, deduplication, bilingual voice warning, persistent operations storage, video evidence storage, and least-privilege deployment model.**
 
-Instead of waiting for drivers to spot tail lights inside a 30 m fog bank, SYGNAL combines:
-- **Upstream speed-collapse detection** (AWS Lambda + DynamoDB deduplication) when 2+ vehicles drop rapidly from `≥ 60 km/h` to `< 10 km/h` in the same carriageway.
-- **Multi-channel real-time alerts** (bilingual English + Hindi voice via Amazon Polly / browser speech, n8n → Telegram alerts, and live SSE in-app alerts).
-- **A keyless, real-world Driver Navigation Cockpit** (`/driver`) powered by Leaflet, Esri/OpenStreetMap tiles, OSRM turn-by-turn routing with alternate routes, Open-Meteo live fog/visibility alerts, and nearby safe pull-over stop suggestions.
-- **A Highway Operations Control Room** (`/dashboard/*`) featuring a live night-road wall, Incident Queue, 3-camera YOLOv8/OpenCV Corridor Video Analysis, Groq AI risk reasoning, and Weather Intelligence with interactive 12-hour forecast charts.
-- **Interactive 3D Fog-Crash Demonstrations** (`/`, `/intro`, `/fog-test`, `/fog-test/setup`) that visually walk judges through the problem, detection pipeline, and upstream warning delivery.
+![SYGNAL Built on AWS Pipeline](docs/screenshots/16-landing-aws.png)
+*Interactive pipeline section on the landing page (`AwsStack.tsx`): **AWS Lambda**, **Amazon DynamoDB**, and **Amazon Polly** run live alongside **Amazon RDS PostgreSQL** and **Amazon S3** in the backend; **AWS IoT Core**, **Amazon Kinesis**, **Amazon EventBridge**, and **Amazon Location Service** are honestly labelled **Planned** to complete the full production telemetry loop.*
+
+### AWS Architecture Flow (Live vs. Planned)
+
+```mermaid
+flowchart LR
+    subgraph App["Next.js 16 Server (AWS Amplify-ready)"]
+        ACC["/api/ahead/accident\naccident.ts"]
+        VOX["/api/ahead/accident/voice\nroute.ts"]
+        STORE["Repository & Ops Store\nrepository.ts · operations-store.ts"]
+        CLIP["/api/ahead/cameras/[id]/clip\ns3.ts"]
+        CREDS["Least-Privilege Resolver\ndetector-credentials.ts"]
+    end
+
+    subgraph LiveAWS["LIVE AWS SERVICES (Production-Wired Today)"]
+        IAM["AWS IAM\nsygnal-recorder & sygnal-detector-role\n(non-AWS_* prefix isolation)"]
+        LAM["AWS Lambda\nsygnal-detector\nnodejs22.x · 512 MB · ap-south-1"]
+        DDB["Amazon DynamoDB\nsygnal-alerts\nPAY_PER_REQUEST · 60 s TTL"]
+        POL["Amazon Polly\nNeural Voice: Kajal\n(en-IN & hi-IN MP3)"]
+        RDS["Amazon RDS PostgreSQL\nSSL Pool · 18 Tables\n(14 core + 4 nav/sim)"]
+        S3["Amazon S3\nBucket: aws-winter-hack\n(clips & evidence)"]
+    end
+
+    subgraph PlannedAWS["PLANNED AWS PIPELINE"]
+        IOT["AWS IoT Core"]
+        KIN["Amazon Kinesis"]
+        EVB["Amazon EventBridge"]
+        LOC["Amazon Location Service"]
+    end
+
+    IOT -.-> KIN -.-> LAM
+    ACC -->|"InvokeCommand"| LAM
+    LAM -->|"Conditional PutItem\n(60s cooldown)"| DDB
+    LAM -.-> EVB -.-> LOC
+    VOX -->|"SynthesizeSpeechCommand"| POL
+    STORE -->|"pg SSL pool"| RDS
+    CLIP -->|"PutObject / GetObject\nDeleteObject / HeadBucket"| S3
+    CREDS -.->|"Scoped credentials"| IAM
+    IAM -.-> LAM
+    IAM -.-> POL
+```
+
+### AWS Service-by-Service Matrix
+
+| AWS Service | Status | Exact Repo File(s) | SDK / Config / Env Vars | Exact Role & Why We Used It |
+| --- | :---: | --- | --- | --- |
+| **AWS Lambda** (`sygnal-detector`) | **LIVE** | [`backend/lambda/detector/index.mjs`](backend/lambda/detector/index.mjs)<br>[`frontend/src/lib/ahead/accident.ts`](frontend/src/lib/ahead/accident.ts) | `@aws-sdk/client-lambda` (`InvokeCommand`)<br>`nodejs22.x`, `512 MB`, `15 s` timeout, `ap-south-1`<br>`AHEAD_DETECTOR_FUNCTION`, `AHEAD_DETECTOR_REGION` | Runs stateless sudden-stop crash detection: triggers `CRITICAL` when **`≥ 2` vehicles** in one carriageway drop from **`≥ 60 km/h` → `< 10 km/h`** within `15 s` memory / `10 s` stop window inside a **`0.15 km`** cluster. Emits `warnFromKm` (`300 m` upstream), bilingual EN/HI messages, and CloudWatch log line `ACCIDENT DETECTED at km ...`. Falls back cleanly to in-app `detectHere()` if unset/unreachable. |
+| **Amazon DynamoDB** (`sygnal-alerts`) | **LIVE** | [`backend/lambda/detector/index.mjs`](backend/lambda/detector/index.mjs)<br>[`backend/lambda/detector/setup-own-account.sh`](backend/lambda/detector/setup-own-account.sh) | `@aws-sdk/client-dynamodb` (`PutItemCommand`)<br>`PAY_PER_REQUEST`, hash key `segmentId`, TTL `expiresAt`<br>`ALERTS_TABLE` | Atomic **repeat-suppression & cooldown table** per road piece (`A1-E-<km>`). Uses a **conditional write** so duplicate pings during a `60 s` window never double-alert drivers or control rooms, even if DynamoDB's asynchronous TTL reaper deletes expired items late. |
+| **Amazon Polly** (`Kajal` neural) | **LIVE** | [`frontend/src/app/api/ahead/accident/voice/route.ts`](frontend/src/app/api/ahead/accident/voice/route.ts)<br>Fallback: `frontend/public/voice/*.mp3` | `@aws-sdk/client-polly` (`SynthesizeSpeechCommand`)<br>Engine: `neural`, Voice: `Kajal`, `en-IN` & `hi-IN`, MP3 | Synthesizes crisp **bilingual English & Hindi** spoken warnings for drivers (`300 metres ahead...`) and dynamic spoken briefings for the control room (`?incident=<id>`). Caches static warning audio bytes in server memory per process to avoid redundant API calls. |
+| **Amazon RDS PostgreSQL** | **LIVE** | [`frontend/src/lib/ahead/db.ts`](frontend/src/lib/ahead/db.ts)<br>[`frontend/src/lib/ahead/repository.ts`](frontend/src/lib/ahead/repository.ts)<br>[`frontend/src/lib/ahead/operations-store.ts`](frontend/src/lib/ahead/operations-store.ts)<br>[`backend/db/schema.sql`](backend/db/schema.sql)<br>[`backend/db/migrations/001_navigation_simulation.sql`](backend/db/migrations/001_navigation_simulation.sql) | `pg` Pool (`max: 10`, `connectionTimeoutMillis: 20_000`, SSL `rejectUnauthorized: false` for RDS)<br>`DATABASE_URL` | Durable source of truth across **18 PostgreSQL tables** (14 core tables: `organizations`, `highways`, `zones`, `road_segments`, `cameras`, `camera_uploads`, `video_analysis_jobs`, `weather_observations`, `corridor_sessions`, `risk_assessments`, `response_recommendations`, `incidents`, `driver_warnings`, `audit_events` + 4 migration tables: `driver_route_sessions`, `simulation_runs`, `simulation_events`, `notification_deliveries`). Verified live (`persistenceMode: "rds_postgresql"`). |
+| **Amazon S3** (`aws-winter-hack`) | **LIVE** | [`frontend/src/lib/ahead/s3.ts`](frontend/src/lib/ahead/s3.ts) | `@aws-sdk/client-s3` (`PutObjectCommand`, `GetObjectCommand`, `DeleteObjectCommand`, `HeadBucketCommand`)<br>`S3_*` / `AHEAD_S3_*` / `AWS_REGION`, `AWS_S3_BUCKET` | Stores uploaded highway corridor camera clips and analysis artifacts. Deliberately checks explicit `S3_*` keys and detects `AWS_SESSION_TOKEN` so it **never clobbers Amplify/Lambda temporary STS credentials**. Includes region-mismatch diagnostics (`x-amz-bucket-region`) and graceful fallback handling. |
+| **AWS IAM & Credential Isolation** | **LIVE** | [`frontend/src/lib/ahead/detector-credentials.ts`](frontend/src/lib/ahead/detector-credentials.ts)<br>[`backend/lambda/detector/setup-own-account.sh`](backend/lambda/detector/setup-own-account.sh) | `@aws-sdk/credential-providers` (`fromIni`)<br>`AHEAD_DETECTOR_ACCESS_KEY_ID`, `AHEAD_DETECTOR_SECRET_ACCESS_KEY`, `AHEAD_DETECTOR_PROFILE` | Enforces **least-privilege separation**: `sygnal-detector-role` only gets `dynamodb:PutItem` on `sygnal-alerts` + `AWSLambdaBasicExecutionRole`; `sygnal-recorder` only gets `lambda:InvokeFunction` on `sygnal-detector` + `polly:SynthesizeSpeech`. Uses **non-`AWS_*` env var names** because AWS Amplify reserves the `AWS_*` prefix! |
+| **AWS Amplify** | **CONFIGURED** | Noted in [`DEMO_FLOW.md`](DEMO_FLOW.md) (`https://sygnal.amplify.app`, monorepo root `frontend/`) | Console env vars written to `.env.production` at build time | Hosts the Next.js 16 frontend/API app. Server-side `AHEAD_DETECTOR_*`, `N8N_*`, and `DATABASE_URL` vars are exported into `.env.production` during build so Amplify SSR routes can access them. |
+| **AWS IoT Core** | Planned | [`frontend/src/components/AwsStack.tsx`](frontend/src/components/AwsStack.tsx) | — | Future authenticated ingestion of anonymous vehicle/phone telemetry directly from highways. |
+| **Amazon Kinesis** | Planned | [`frontend/src/components/AwsStack.tsx`](frontend/src/components/AwsStack.tsx) | — | Future continuous high-throughput buffering of telemetry streams before Lambda processing. |
+| **Amazon EventBridge** | Planned | [`frontend/src/components/AwsStack.tsx`](frontend/src/components/AwsStack.tsx) | — | Future fan-out event bus announcing `danger_confirmed` and `road_cleared` to subscribers. |
+| **Amazon Location Service** | Planned | [`frontend/src/components/AwsStack.tsx`](frontend/src/components/AwsStack.tsx) | — | Future geofenced lookup of approaching vehicles inside the upstream warning zone. |
+
+### Key AWS Engineering Highlights
+
+- **Atomic 60-Second Cooldown (DynamoDB Conditional Write):**
+  In `backend/lambda/detector/index.mjs`, DynamoDB TTL deletes expired rows lazily, so SYGNAL guards against late expiry directly in the write condition:
+  ```js
+  ConditionExpression: "attribute_not_exists(segmentId) OR expiresAt < :now"
+  ```
+  If a second ping arrives for the same `segmentId` within 60 seconds, DynamoDB throws `ConditionalCheckFailedException`, the Lambda logs `REPEAT BLOCKED at km <km> | same accident, already alerted`, and zero duplicate Telegram/voice alerts fire.
+- **One-Command CloudShell Provisioning:**
+  [`backend/lambda/detector/setup-own-account.sh`](backend/lambda/detector/setup-own-account.sh) provisions the DynamoDB table (with TTL enabled), Lambda execution role, `sygnal-detector` function (`nodejs22.x`, `512 MB`), and least-privilege `sygnal-recorder` IAM user in **4 automated steps** in `ap-south-1` (Mumbai).
+- **Non-Blocking RDS Write-Through (49× Faster Live Demo Polling):**
+  In commit `6e9aec0`, simulation reads and ticks in `operations-store.ts` & `simulation-service.ts` were decoupled from synchronous cross-region `us-east-1` RDS round-trips using background write-through + throttled `2 s` persistence, cutting `GET /api/ahead/demo/runs` latency from **`2,498 ms` → `50.9 ms`** while keeping durable RDS persistence intact.
+- **Live AWS Health Verification Inside the App:**
+  ![System Settings & AWS Integration Status](docs/screenshots/10-settings-aws.png)
+  *`/dashboard/settings` live screenshot verifying **Amazon RDS PostgreSQL: Connected**, **Amazon S3 Video Storage: Connected (`aws-winter-hack`)**, **Mappls Web Maps SDK v3.0: Configured**, **OpenWeather API: Configured**, **Groq Reasoning Engine (`openai/gpt-oss-120b`): Configured**, and honest **Camera Speed Calibration: Uncalibrated** reporting. Zero credentials are ever exposed in the UI.*
 
 ---
 
-## 2. The Problem & Verified Context
+## Visual Feature Tour
 
-In dense winter fog along high-speed corridors, headlight and tail-light visibility can drop to **30 metres or less**. At highway speeds (`90 km/h` = `25 m/s`), perception-reaction distance alone consumes `~37.5 m` over `1.5 s` before braking even starts—leaving stalled vehicles inside fog almost impossible to avoid.
+Every major screen in SYGNAL was captured live from `http://localhost:3001` (branch `main`) to demonstrate exactly what each feature does, whether its data is **live** or **simulated**, and which backend/AWS service powers it.
+
+### 1. Editorial Landing & Interactive Story (`/`)
+![SYGNAL Landing Hero](docs/screenshots/01-landing.png)
+> **What it shows:** Editorial hero presenting SYGNAL's core promise (*"Warn the cars behind — 250 to 300 metres before they could see it. No app needed."*), a live-style mobile lock-screen preview stacking a **Dense fog advisory** and **SYGNAL accident alert**, and direct entry buttons to **Open AHEAD** (`/dashboard` / `/login`) and **Watch the demo** (`/intro`). Scrolls down into cited MoRTH/PIB crash statistics, a Three.js 3D fog simulation, the interactive 7-step flow explorer, and the live **Built on AWS** diagram above.
+
+### 2. Animated Presentation Intro (`/intro`)
+![SYGNAL Animated Intro Screen](docs/screenshots/02-intro.png)
+> **What it shows:** White-canvas opening title sequence that draws the red `SYGNAL` wordmark stroke-by-stroke, displays *"Warn the cars behind."*, greets the hackathon judges (*"Hello, AWS team."*), and credits the four team members with their exact roles. Pressing Scroll, Enter, Space, or clicking cross-fades cleanly via CSS `@view-transition` into `/fog-test/setup`.
+
+### 3. Live Demo Configurator (`/fog-test/setup`)
+![Fog-Test Demo Setup Screen](docs/screenshots/03-fog-test-setup.png)
+> **What it shows:** Highway milestone configurator where the presenter chooses the **Highway** (`NH-XX`), **Kilometre** (`24`), **Direction** (`Southbound`), and optional nearest place before launching the live fog-crash film. Displays an honest readiness indicator (*"Sign in to the control room first"* → turns green once authenticated) and explicitly states *"Cars are simulated. Detection runs on AWS and real Telegram messages are sent."*
+
+### 4. Interactive 3D Fog-Crash & Signal Propagation Scene (`/fog-test`)
+![3D Fog-Test Signal Propagation Scene](docs/screenshots/15-fog-test-scene.png)
+> **What it shows:** Real-time **Three.js / React Three Fiber** 3D highway scene paused at `t=26` (`?t=26`). Overhead cell-tower broadcast rings pulse across the fog-shrouded highway while stopped vehicles queue behind the crash. In `?live=1` mode, reaching the detection milestone invokes the **real `sygnal-detector` AWS Lambda**, writes the **60 s cooldown record in DynamoDB**, files the simulated incident in **Amazon RDS**, plays **Amazon Polly** EN/HI audio, and triggers **n8n → Telegram** alerts. Notice the honest top-right watermark: *"Example data. Needs a telecom partner."*
+
+### 5. Role-Aware Sign-In (`/login`)
+![SYGNAL Role-Aware Login](docs/screenshots/04-login.png)
+> **What it shows:** Cohesive SYGNAL red/white/obsidian login screen with **HMAC-signed HTTP-only session cookies** and server-side RBAC scoping. Includes one-click demo accounts for **Highway Control Room Admin** (`admin@ahead.demo` — Zones A, B, C), **Zone A Operator** (`zone-a@ahead.demo` — Cameras 1–3), **Zone B Operator** (`zone-b@ahead.demo` — Cameras 4–6), and **Driver / Public User** (`driver@ahead.demo`).
+
+### 6. Server-Side RBAC Protection (`403 · Scope Restricted`)
+![403 Scope Restricted Access Denied Screen](docs/screenshots/17-access-denied-403.png)
+> **What it shows:** Verified by logging in as `driver@ahead.demo` and navigating to `/dashboard/demo`. The server blocks access and renders the theme-matched `AccessDenied.tsx` screen (*"403 · Scope Restricted — Simulation Control Room Restricted"*) with quick navigation back to the user's authorized workspace, landing page, or sign-out.
+
+### 7. Control Room Night-Highway Live Wall (`/dashboard`)
+![Control Room Night-Highway Live Wall](docs/screenshots/05-control-room-road.png)
+> **What it shows:** Full-screen dark operations wall (`RoadWall.tsx`) rendering simulated night traffic moving along **NH-XX (km 10–46)** with glowing headlight cones, labeled pull-over infrastructure (*Parking*, *Fuel, rest bay*, *Police post*, *Service plaza*, *Toll, hospital*), live clock & **OpenWeather** readout (`16°C, overcast clouds, Visibility 10 km`), the **Latest accidents** feed pulled from **Amazon RDS** (showing linked DynamoDB ID `A1-E-14.5`!), and the prominent **Run the demo** button. When an active accident triggers, the wall flashes red and opens the full `AccidentPopup.tsx` timeline with **Amazon Polly** readout.
+
+### 8. Incident Queue (`/dashboard/incidents`)
+![Control Room Incidents Queue](docs/screenshots/06-incidents.png)
+> **What it shows:** Unified incident queue backed by **Amazon RDS PostgreSQL**. Displays the latest actionable events first (`Possible queue formation`, `Traffic slowing ahead`, `Reduced visibility indicator`) with honest uncalibrated confidence disclosures and `simulated` labels, collapses older history (`▸ Earlier (124)`), and separates **Hazards found in camera video** below.
+
+### 9. Three-Camera Corridor Monitoring & CV Analysis (`/dashboard/corridor`)
+![Three-Camera Corridor Monitoring](docs/screenshots/07-corridor-cameras.png)
+> **What it shows:** Sequential **Upstream → Midstream → Downstream** camera pipeline (`Camera 1 · KM 12 Gantry`, `Camera 2 · KM 18 Overpass`, `Camera 3 · KM 21 Basin Entry`). Operators upload clips (stored via **Amazon S3** `s3.ts` with local fallback), inspect individual feeds, and unlock **Run Corridor Analysis** (`YOLOv8 + OpenCV` Python FastAPI worker + **Groq** consolidated reasoning) only once all 3 clips finish processing.
+
+### 10. Weather Intelligence & 12-Hour Live Forecasts (`/dashboard/weather`)
+![Weather Intelligence Full Page](docs/screenshots/08-weather-intelligence.png)
+> **What it shows:** Full-page capture in SYGNAL's layered obsidian, crimson, headlight-gold, patrol-blue, and cleared-emerald palette:
+> - **Section 1 — Measured Zone Observations (`OpenWeather` Live API):** Temperature card (`15.6°C`) with thermal bar, radial SVG **Visibility & Fog gauge** (`10.0 km`, `100%`), Humidity & Rain bar (`38%`, `0 mm/h`), and rotating SVG **Wind Telemetry compass** (`1.7 m/s SW`).
+> - **Section 2 — Next 12 Hours (`Open-Meteo` Live):** Interactive hover **Visibility & Fog Thresholds** area chart (dashed `1 km` fog & `2.5 km` mist lines, 12h min `3.7 km`), **Temperature & Humidity Profile** spline/bar overlay, and **12-Hour Wind Speed (km/h) & Rain Timeline** (peak `7.3 km/h`).
+> - **Section 3 — Groq Highway Weather Safety Assessment (`openai/gpt-oss-120b`):** `LOW → MODERATE → HIGH → CRITICAL` risk spectrum meter, executive summary, and color-coded cards for Identified Road Hazards, Driving & Speed Precautions, Recommended Operator Actions, and Suggested Driver Advisories.
+
+### 11. History & Audit Trail (`/dashboard/history`)
+![History and Audit Log](docs/screenshots/09-history-audit.png)
+> **What it shows:** Durable operational history pulled directly from **Amazon RDS PostgreSQL** (`corridor_sessions` and `audit_events` tables). Logs every **Groq Weather Safety Analysis**, **Operator Action** (`[COMPLETED] Action Marked as Done` with actor & priority reason), and **Camera Clip Upload**, tagged transparently with its source badge (`Actual API Data`, `Operator-Reported`, `Uploaded Video Analysis`).
+
+### 12. Driver Navigation Cockpit — Satellite View & Live Demo (`/driver`)
+![Driver Cockpit Satellite Live Demo](docs/screenshots/11-driver-demo-satellite.png)
+> **What it shows:** Flagship keyless automotive cockpit (`DriverLiveMap.tsx` + `DriverNavigationClient.tsx` + `driver-cockpit.css`) running a coordinated simulation in **real time over SSE**:
+> - **Map:** Default keyless **Esri Satellite** imagery with place/boundary labels (`OSM`, `Streets`, `Dark`, `Satellite`, `Corridor ON`, `SB + NB`, `Pin Dest`, `Schematic` controls). Shows Zone B fog-basin overlay, red/gray exact polyline split right under the vehicle arrow tip, labeled camera pills (`C3 · KM 21`, `C4 · KM 24`), `FILTERED · NB` opposite-lane rejection badge, and floating **distance-tagged safe pull-over pins** (`Fuel · 590 m`, `Police · 5.6 km`).
+> - **Speed Controls (new in `6e9aec0`):** `1×` / `2×` / `4×` selector pill inside the floating bottom dock paired with `60 fps` `requestAnimationFrame` vehicle glide and `150 ms` server ticks.
+> - **Right Panel:** High-contrast Destination Search, **`DEMO` Safe Pull-Over Stops** with one-tap **`Route`** redirection, **`LIVE` Open-Meteo Route Weather** card (`12.8°C`, `4.6 km` visibility, `91%` humidity, `7 km/h` wind), and **Active Hazards Ahead** chips.
+
+### 13. Driver Navigation Cockpit — Offline Vector Schematic Mode (`/driver` → `Schematic`)
+![Driver Cockpit Schematic View](docs/screenshots/12-driver-schematic.png)
+> **What it shows:** One-click fallback to the **offline SVG Schematic Corridor (`CorridorVectorMap.tsx`)** showing Zones A/B/C, camera nodes (`C1–C9`), opposite-lane ignored callout, red hazard glow, and full dark-themed button contrast (fixes previously white-on-white buttons) while keeping the right-hand guidance, safe stops, weather, and hazards cards live.
+
+### 14. Driver Navigation Cockpit — Live India-Wide Turn-by-Turn Routing (`/driver` → `Sakchi`)
+![Driver Cockpit Live Sakchi OSRM Navigation](docs/screenshots/13-driver-sakchi-nav.png)
+> **What it shows:** Real-world **keyless driving navigation** searching **`Sakchi` (Jamshedpur)** via **Nominatim (OSM)** and routing **`1,231 km` (`14 hr 45 min`)** via **OSRM** (`steps=true&alternatives=true`) on **Esri Streets** tiles:
+> - Draws the primary **red route** and clickable dashed **alternate route** (`Alt 2: 15 hr 6 min · 1241 km`).
+> - Displays the open **`Steps (51)`** turn-by-turn maneuver list with directional arrows, live **Open-Meteo** weather chip (`13°C · Overcast · Vis 4.6 km`), and **Find Safe Stops** powered by real bounded Nominatim searches.
+
+### 15. Coordinated Live Demo Control Room & System Trace (`/dashboard/demo`)
+![Live Demo Control Room and System Trace](docs/screenshots/14-live-demo-trace.png)
+> **What it shows:** Full-page operator console synchronized with `/driver` over **Server-Sent Events (`SSE Live Stream`)** and backed by **Amazon RDS PostgreSQL** (`Store: RDS PostgreSQL`). Displays the shared run clock (`COMPLETED · Run ID: run-6ab967c4 · 56.0s / 56s`), synchronized schematic corridor map, **How AHEAD Works** chronological backend trace (`64 events` proving direction-aware matching, freshness verification, and honest uncertainty), **Correlated Hazards (`66`)**, **Route-Relevant Driver Warnings Dispatched (`7`)**, and **Suggested Safe Pull-Over Stops (`5`)**.
+
+---
+
+## 3. Project Overview & The Problem
+
+In dense winter fog along high-speed corridors, headlight and tail-light visibility can drop to **30 metres or less**. At highway speeds (`90 km/h` = `25 m/s`), perception-reaction distance alone consumes `~37.5 m` over `1.5 s` before braking even starts — leaving stalled vehicles inside fog almost impossible to avoid.
 
 ### Cited Context
 - **34,262 foggy/misty road accidents in India (2022):** According to MoRTH's *Road Accidents in India – 2022* report cited in Press Information Bureau release [PRID 2083424](https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2083424) (11 Dec 2024), foggy/misty weather accounted for `34,262` accidents (`~7.4%` of `461,312` total; prior years: `33,602` in 2019, `26,541` in 2020, `28,934` in 2021).
 - **Gap in automated road-fog warning networks:** The same PIB release noted IMD had no plans to deploy an advanced road-fog warning system, while NHAI measures focus on passive infrastructure (retro-reflective tapes, delineators, cat's eyes, barriers, patrols, and fixed VMS signs).
 - **Reported December 2025 dense-fog pile-ups:** Media reported severe fog chain collisions on the Delhi–Mumbai Expressway (Nuh, Haryana, 15 Dec 2025) and the Yamuna Expressway (Mathura, UP, 16 Dec 2025, [*The Indian Express*](https://indianexpress.com/article/cities/lucknow/four-killed-25-injured-in-massive-pile-up-on-yamuna-expressway-due-to-dense-fog-10422833/)).
 
----
-
-## 3. Key Features Highlight
-
-### A. Real-Time Keyless Driver Navigation Cockpit (`/driver`)
-- **Theme:** Obsidian-black & signal-red automotive cockpit (`driver-cockpit.css`) matched to the SYGNAL Road & Weather palette (`#080a0d`, `#0e1116`, `#ef1200`, `#f2c483`, `#7cb7ff`, `#4ade80`) with slim dark scrollbars and high-contrast `tabular-nums` typography.
-- **Real Interactive Street Map (`DriverLiveMap.tsx`):**
-  - Default **`Satellite`** (Esri World Imagery + place/boundary labels), plus **`OSM`**, **`Streets`** (Esri World Street Map), and **`Dark`** (Esri World Dark Gray + reference labels) — **zero API keys required**.
-  - **`Schematic`** toggle switches to the offline SVG corridor diagram (`CorridorVectorMap.tsx`) with dark-themed buttons and legend.
-  - **`Pin Dest`** mode lets drivers click anywhere on the map to route there.
-  - Corridor zones (`ZONE A`, `ZONE B · FOG BASIN`, `ZONE C`), risk-tinted directed segments with directional `▲` chevrons, labeled camera status pills (`C1 · KM 12`…), translucent fog/hazard radius halos, non-overlapping callout badges (`FOG` on the right, `FILTERED · NB` on the left), toggleable **Legend**, and metric scale bar.
-- **Turn-by-Turn Navigation (`DriverNavigationClient.tsx` + `/api/ahead/map/route`):**
-  - Real driving routes via **OSRM** (`steps=true&alternatives=true`), with automatic **Mappls** priority when configured and **NH-XX corridor graph** fallback in simulation demos.
-  - Debounced live India-wide destination search via **Nominatim (OSM)** with proximity `viewbox` bias.
-  - Floating HUD banner with directional SVG maneuver arrows, live distance to next turn, GPS speed (`km/h`), next-step preview (`Then: ...`), remaining route distance, ETA, IST arrival clock, and progress bar.
-  - Expandable **`Steps (N)`** turn-by-turn list highlighting the active maneuver.
-  - **Alternate Route Comparison:** Dashed clickable alternate routes on the map + selector buttons in the Route Preview card.
-  - **Live GPS Tracking & Auto-Rerouting:** Uses `navigator.geolocation.watchPosition` with fresh refs (no stale closures), automatic off-route rerouting (`> 120 m` cross-track, `12 s` cooldown), arrival detection (`60 m`), and browser `speechSynthesis` voice guidance.
-  - **Exact polyline split & demo arrow sync:** `splitPolylineAtPoint` joins the gray (traveled) / red (remaining) line directly under the vehicle arrow tip; `routeOverrideActive` keeps the arrow synced smoothly when switching to a safe stop or alternate route in demo mode.
-- **Live Open-Meteo Route Weather & Fog Alerts (`/api/ahead/weather/route`):**
-  - Zero-API-key batch weather checks at up to **5 checkpoints** (`Start`, `Mid-route`, `Destination`) with a 2-minute grid cache, re-checked every 3 minutes while navigating.
-  - Classifies `high` (dense fog `< 200 m`), `warning` (WMO fog `45`/`48`, `< 1000 m`, or severe rain/storm), and `advisory` (mist `< 2.5 km` or humid `< 4 km`).
-  - Displays a **`LIVE` Weather card** (emerald Visibility, patrol-blue Humidity, crimson Wind), a map weather chip, a red floating in-app toast alert, a top card in **Active Hazards Ahead**, and one-shot voice alert.
-- **Safe Pull-Over Stops (`/api/ahead/safety/stops`):**
-  - Automatically suggests nearest **Fuel**, **Parking**, **Rest Area**, **Hospital**, and **Police** stops when fog/low visibility/queue hazards are active.
-  - Uses real **Nominatim bounded search** (2-min cache) for live routes (e.g., Sakchi) and explicitly labelled **`DEMO`** safe bays on the NH-XX simulation corridor, with one-tap **`Route`** redirection.
-
-### B. Sudden-Stop Detector (AWS Lambda + DynamoDB)
-- **Lambda function:** [`backend/lambda/detector/index.mjs`](backend/lambda/detector/index.mjs)
-- **Detection rule:** Triggers `CRITICAL` alert when **`≥ 2` vehicles** in the same direction drop from **`≥ 60 km/h` → `< 10 km/h`** within `15 s` memory / `10 s` stop window inside a **`0.15 km`** cluster.
-- **Deduplication:** Writes to DynamoDB (`sygnal-alerts` by default) with a conditional **`60 s` cooldown** per road segment (`A1-E-<km>`) so duplicate readings never spam drivers.
-- **Output:** Computes upstream `warnFromKm` (`300 m` ahead of queue tail) plus bilingual **English** and **Hindi** alert messages.
-- **Fallback:** Can run either on AWS Lambda (`AHEAD_DETECTOR_FUNCTION=sygnal-detector`) or directly inside the Next.js server (`frontend/src/lib/ahead/accident.ts`).
-
-### C. Bilingual Voice Alerts & n8n → Telegram Automation
-- **Amazon Polly** (`@aws-sdk/client-polly`) synthesizes spoken English & Hindi accident warnings (`/api/ahead/accident/voice`), with pre-generated fallback clips in `frontend/public/voice/english.mp3` and `hindi.mp3`.
-- **Browser WebAudio + SpeechSynthesis** provides procedural road hum, warning chimes, and spoken turn/hazard alerts directly in the browser.
-- **n8n Webhooks + Telegram:** Server-side authenticated webhook calls (`x-fogwarn-secret` header) trigger:
-  - Driver warning (`N8N_DRIVER_WEBHOOK_URL`)
-  - Authority / control-room report (`N8N_AUTHORITY_WEBHOOK_URL`)
-  - Safe-stop advisory and patrol dispatch messages during live demo runs.
-
-### D. Direction-Aware Hazard Engine & 7 Relevance Gates
-- Located in [`route-matching.ts`](frontend/src/lib/ahead/route-matching.ts), [`hazard-engine.ts`](frontend/src/lib/ahead/hazard-engine.ts), and [`topology.ts`](frontend/src/lib/ahead/topology.ts).
-- Evaluates **7 strict gates** before dispatching a warning to a driver:
-  1. Valid active navigation route
-  2. Strict **simulation vs. live isolation** (synthetic hazards never leak to live drivers)
-  3. Observation freshness (`fresh ≤ 120 s`, `delayed ≤ 300 s`, `stale`/`unknown` skipped)
-  4. Confidence threshold (`≥ 0.50`)
-  5. Matching **directed carriageway** (strictly rejects opposite Northbound vs. Southbound events)
-  6. Hazard positioned **ahead** of the driver along route geometry (`≥ -400 m`)
-  7. Eligible hazard lifecycle state
-- **5 coordinated simulation scenarios** (`scenarios.ts`): *Fog + Traffic Slowdown*, *Fog Ahead*, *Traffic Slowing*, *Possible Queue / Cluster*, and *Normal Highway*.
-- **Real-time delivery (`delivery.ts`):** Server-Sent Events (SSE) hub at `/api/ahead/delivery/stream` with automatic bounded-polling fallback.
-
-### E. Control Room, Live Road Wall & Incident Queue
-- **Control Room Wall (`/dashboard`):** Full-screen dark night-highway wall (`RoadWall.tsx` + `ControlShell.tsx`) with animated simulated traffic along NH-XX (`km 10–46`), live clock/weather, latest incidents list, and red alarm overlay when an accident triggers.
-- **Accident Pop-Up & Timeline (`AccidentPopup.tsx` + `response-log.ts`):** Displays real-time step-by-step response timeline (detection → driver warning → control room → safe stop → patrol sent → road cleared).
-- **Live Demo Control Room (`/dashboard/demo`):** Side-by-side operator view synchronized with `/driver` over SSE, featuring `Run / Pause / Resume / Stop / Replay`, correlated hazards, opposite-lane rejections, safe pull-over stop suggestions, and **`How AHEAD Works`** live trace (`SystemTracePanel.tsx`).
-- **Incident Queue (`/dashboard/incidents`):** Lists active/sent/cleared accidents (highlighting linked alert IDs) plus hazards extracted from uploaded camera videos.
-
-### F. Weather Intelligence (`/dashboard/weather`)
-- Styled in the cohesive **SYGNAL Road** night-obsidian, layered-crimson, headlight-gold, patrol-blue, and cleared-emerald palette.
-- **Live OpenWeather gauges:** Temperature card (thermal scale bar), radial **SVG Visibility & Fog gauge**, Humidity & Rain meter, and rotating **SVG Wind Compass**.
-- **Interactive 12-Hour Live Forecast Charts (Open-Meteo):**
-  - **Visibility & Fog Thresholds** area chart with dashed `1 km` fog & `2.5 km` mist threshold lines and hover readouts.
-  - **Temperature & Humidity Profile** (gold→ember→red spline over patrol-blue humidity bars) with hover readouts.
-  - **12-Hour Wind Speed (km/h) & Rain** bar strip.
-- **Groq Safety Assessment:** `LOW → MODERATE → HIGH → CRITICAL` risk spectrum meter, executive summary, and color-coded operational cards (Hazards, Driving Precautions, Operator Actions, Driver Advisories).
-
-### G. Multi-Camera Corridor Monitoring & Computer Vision (`/dashboard/corridor`)
-- **3-camera continuous pipeline** (`Upstream → Midstream → Downstream`) per zone with clip upload, playback, replace, and individual inspection (`/dashboard/cameras/[cameraId]`).
-- **Python FastAPI + OpenCV + YOLOv8 Worker (`backend/main.py` & `backend/video_analyzer.py`):**
-  - Detects and tracks vehicles across sampled frames.
-  - Computes relative movement trend (`slowing`, `stationary`, `accelerating`, `steady`), vehicle density (`veh/frame`), spacing/clustering, queue formation, blur/fog quality indicators, and annotated evidence frames.
-  - Refuses to fabricate absolute `km/h` speeds on uncalibrated cameras (`calibrated_for_speed = false`).
-- **Groq Consolidated Corridor Reasoning (`groq-engine.ts`):** Synthesizes weather + all 3 cameras' CV metrics into structured briefs and **Operator-Managed Actions** (`In Progress`, `Mark as Done`, `Dismiss` with reason) backed by RDS audit logging (`/dashboard/history`).
-
-### H. Interactive 3D Fog-Crash Story & Role-Based Auth
-- **Landing (`/`):** Editorial hero + scroll-driven Three.js / React Three Fiber 3D highway fog simulation (`Scene.tsx`, `Story.tsx`), cited MoRTH/PIB/news context (`Problem.tsx`), interactive 7-step architecture explorer (`HowItWorks.tsx`), team & credits.
-- **Intro (`/intro`) & Film Demo (`/fog-test`, `/fog-test/setup`):** Title screen cross-fading to the configurable live film demo (`?live=1` invokes real AWS Lambda, DynamoDB, RDS, Polly, and n8n/Telegram). Press **`P`** to autoplay the presentation take.
-- **Role-Aware Sign-In (`/login`):** SYGNAL red/black/white editorial login page with HMAC-signed HTTP-only session cookies and server-side RBAC scope enforcement (`highway_admin`, `zone_operator`, `driver`), plus matching **`403 · Scope Restricted`** screen (`AccessDenied.tsx`).
+### Core Platform Capabilities
+- **Upstream speed-collapse detection:** AWS Lambda + DynamoDB deduplication (`≥ 2` cars dropping `≥ 60 → < 10 km/h` within `0.15 km`).
+- **Direction-aware 7-gate hazard engine:** Rejects stale, low-confidence, wrong-mode (sim vs. live), behind-driver, and opposite-carriageway (`NB` vs. `SB`) hazards before dispatching alerts.
+- **Multi-channel real-time warnings:** Bilingual EN/HI voice (Amazon Polly + browser speech), n8n Cloud → Telegram notifications (driver warning, authority report, safe-stop advisory, patrol dispatch), and live SSE in-app alerts.
+- **Keyless real-world navigation + live fog alerts:** Leaflet (`Satellite` / `OSM` / `Streets` / `Dark` / `Schematic`), OSRM routing with alternates & steps, Nominatim search & safe stops, Open-Meteo checkpoint weather alerts, live GPS tracking, and auto-rerouting.
+- **3-camera YOLOv8 + OpenCV corridor analysis:** Python FastAPI worker computes relative slowing/queue trends and blur/fog indicators, fed into Groq LLM operational briefs (refuses to fabricate `km/h` on uncalibrated cameras).
 
 ---
 
@@ -158,12 +240,12 @@ flowchart TB
         OM["Open-Meteo Forecast\n(live fog + 12h hourly)"]
     end
 
-    subgraph AWS["AWS & External Integrations"]
+    subgraph Cloud["AWS & External Services"]
         LAM["AWS Lambda\nsygnal-detector"]
         DDB["Amazon DynamoDB\nsygnal-alerts (60s TTL)"]
-        RDS["Amazon RDS PostgreSQL\n(14+ tables)"]
-        S3["Amazon S3\n(clips & evidence)"]
-        POL["Amazon Polly\n(EN / HI voice)"]
+        RDS["Amazon RDS PostgreSQL\n(18 tables)"]
+        S3["Amazon S3\n(aws-winter-hack)"]
+        POL["Amazon Polly\n(EN / HI neural voice)"]
         N8N["n8n Cloud Webhooks\n→ Telegram Alerts"]
         GROQ["Groq LLM\n(openai/gpt-oss-120b)"]
         OW["OpenWeather API\n(zone observations)"]
@@ -207,18 +289,18 @@ sequenceDiagram
     participant L as AWS Lambda (sygnal-detector)
     participant DB as DynamoDB (sygnal-alerts)
     participant RDS as Amazon RDS PostgreSQL
-    participant P as Amazon Polly
+    participant P as Amazon Polly (Kajal)
     participant N as n8n → Telegram
     participant D as Driver (/driver) & Control Room
 
     C->>API: Vehicle readings (km, speedKmh, observedAt)
-    API->>L: Invoke sygnal-detector
+    API->>L: InvokeCommand (sygnal-detector, ap-south-1)
     L->>L: Check >=2 cars dropping 60+ -> <10 km/h within 0.15 km
     L->>DB: Conditional PutItem (60s cooldown per segmentId)
     DB-->>L: Saved (alertId) or Duplicate blocked
-    L-->>API: CRITICAL alert (warnFromKm, EN & HI text)
+    L-->>API: CRITICAL alert (warnFromKm = tail - 300 m, EN & HI text)
     API->>RDS: Persist incident (simulated or live)
-    API->>P: Synthesize EN + HI alert audio
+    API->>P: SynthesizeSpeechCommand (EN + HI MP3)
     API-->>D: Push alarm to Control Room & Driver (SSE)
     API->>N: POST driver warning -> authority report -> safe stop
     N-->>D: Real-time Telegram notifications delivered
@@ -231,14 +313,14 @@ sequenceDiagram
 | Layer | Technologies |
 | --- | --- |
 | **Web Framework** | Next.js `16.5.2` (App Router, Turbopack, Cache Components), React `19.3.1`, TypeScript `^5` |
-| **Styling & Motion** | Tailwind CSS `4.3.3` (`@tailwindcss/turbopack`), GSAP `^3.15.1`, Lenis `^1.3.31`, custom scoped CSS themes |
+| **Styling & Motion** | Tailwind CSS `4.3.3` (`@tailwindcss/turbopack`), GSAP `^3.15.1`, Lenis `^1.3.31`, custom scoped CSS themes (`driver-cockpit.css`, `night.css`, `aws.css`) |
 | **3D Graphics** | Three.js `^0.187.0`, `@react-three/fiber` `^9.8.2`, `@react-three/drei` `^10.7.9`, `@react-three/postprocessing` `^3.2.2`, Draco WASM |
-| **Maps & Navigation** | Leaflet `^1.9.4`, Esri ArcGIS & OpenStreetMap tiles, Nominatim, OSRM, Mappls Web SDK v3.0 (optional) |
+| **Maps & Navigation** | Leaflet `^1.9.4`, Esri ArcGIS & OpenStreetMap tiles (keyless), Nominatim, OSRM, Mappls Web SDK v3.0 (optional) |
 | **Weather & AI** | Open-Meteo (free live + 12h hourly), OpenWeather API, Groq SDK `^1.6.0` (`openai/gpt-oss-120b`) |
 | **Computer Vision** | Python 3, FastAPI `0.115.12`, Uvicorn `0.34.2`, OpenCV `4.10.0.84`, Ultralytics YOLOv8 `8.3.50` |
-| **Cloud & Storage** | AWS Lambda (`sygnal-detector`), DynamoDB (`sygnal-alerts`), Amazon RDS PostgreSQL (`pg ^8.23.1`), Amazon S3 (`@aws-sdk/client-s3`), Amazon Polly (`@aws-sdk/client-polly`) |
-| **Automation & Realtime** | n8n Cloud webhooks → Telegram Bot API, in-process Server-Sent Events (SSE) with polling fallback |
-| **Audio** | Amazon Polly MP3s, WebAudio API procedural sound, Browser `speechSynthesis` |
+| **AWS Cloud** | AWS Lambda (`sygnal-detector`), Amazon DynamoDB (`sygnal-alerts`), Amazon RDS PostgreSQL (`pg ^8.23.1`), Amazon S3 (`@aws-sdk/client-s3`), Amazon Polly (`@aws-sdk/client-polly`), AWS IAM (`@aws-sdk/credential-providers`), AWS Amplify |
+| **Automation & Realtime** | n8n Cloud webhooks → Telegram Bot API, in-process Server-Sent Events (SSE) with bounded polling fallback |
+| **Audio** | Amazon Polly neural MP3s, WebAudio API procedural sound, Browser `speechSynthesis` |
 
 ---
 
@@ -246,15 +328,15 @@ sequenceDiagram
 
 | Route | Access | Description |
 | --- | --- | --- |
-| `/` | Public | Editorial hero + scroll-driven 3D fog-crash simulation + cited research |
-| `/intro` | Public | Animated title intro screen cross-fading into `/fog-test/setup` |
-| `/fog-test` | Public | Full interactive/auto-play fog-crash film (`?live=1` connects AWS + n8n; press `P`) |
+| `/` | Public | Editorial hero + scroll-driven 3D fog simulation + cited research + **Built on AWS** diagram |
+| `/intro` | Public | Animated SYGNAL title intro cross-fading into `/fog-test/setup` |
+| `/fog-test` | Public | Full interactive/auto-play 3D fog-crash film (`?live=1` connects AWS + n8n; press `P`) |
 | `/fog-test/setup` | Public | Demo configurator (highway, km, direction, place) + readiness checks |
-| `/driver` | Public | Keyless real-map Driver Navigation Cockpit (Satellite/OSM/Dark/Streets, OSRM, live weather, safe stops, demo mode) |
+| `/driver` | Public | Keyless real-map Driver Navigation Cockpit (`Satellite`/`OSM`/`Streets`/`Dark`/`Schematic`, OSRM, live weather, safe stops, `1×/2×/4×` demo) |
 | `/login` | Public | Role-aware SYGNAL sign-in & quick-select demo accounts |
 | `/dashboard` | Admin | Dark night-highway Control Room live wall & accident alarm overlay |
 | `/dashboard/incidents` | Admin / Operator | Incident queue (active, patrol sent, cleared) + video-detected hazards |
-| `/dashboard/corridor` | Admin / Operator | 3-camera video upload, YOLOv8/OpenCV analysis, and Groq corridor brief |
+| `/dashboard/corridor` | Admin / Operator | 3-camera video upload (S3), YOLOv8/OpenCV analysis, and Groq corridor brief |
 | `/dashboard/cameras/[cameraId]` | Scoped | Individual camera playback, detection metrics, and evidence frames |
 | `/dashboard/weather` | Admin / Operator | Color-coded OpenWeather gauges, 12h Open-Meteo charts, Groq safety assessment |
 | `/dashboard/demo` | Admin / Operator | Coordinated simulation control room synced with `/driver` via SSE |
@@ -263,7 +345,7 @@ sequenceDiagram
 | `/dashboard/risk` | Admin / Operator | Corridor risk assessment details |
 | `/dashboard/recommendations` | Admin / Operator | Operator-managed action recommendations |
 | `/dashboard/history` | Admin / Operator | Audit trail & historical sessions (RDS) |
-| `/dashboard/settings` | Admin / Operator | Environment & integration status overview |
+| `/dashboard/settings` | Admin / Operator | Environment & live AWS integration status overview |
 | `/dashboard/zones/[zoneId]` | Scoped | Zone-scoped detail view |
 | `/responder` | Legacy | Legacy responder route shell |
 
@@ -280,25 +362,25 @@ sequenceDiagram
 | **Weather** | `/api/ahead/weather/route` | `GET`, `POST` | Free Open-Meteo live weather & fog alerts across route checkpoints |
 | | `/api/ahead/weather/[zoneId]` | `GET` | OpenWeather current + forecast for a highway zone |
 | | `/api/ahead/weather/[zoneId]/analyze` | `GET`, `POST` | Groq highway weather safety assessment |
-| **Accident & Alerts** | `/api/ahead/accident` | `POST` | Run sudden-stop detector (Lambda or local), save to RDS, trigger alerts |
+| **Accident & Alerts** | `/api/ahead/accident` | `POST` | Run sudden-stop detector (**AWS Lambda** or local), save to **RDS**, trigger alerts |
 | | `/api/ahead/accident/latest` | `GET` | Latest active detector accident |
 | | `/api/ahead/accident/phone` | `POST` | Send driver / safe-stop webhook alert |
-| | `/api/ahead/accident/voice` | `POST`, `GET` | Synthesize EN/HI warning audio (Amazon Polly) |
+| | `/api/ahead/accident/voice` | `GET` | Synthesize EN/HI warning audio (**Amazon Polly `Kajal` neural**) |
 | | `/api/ahead/driver/accident` | `GET` | Active accident feed for `/driver` |
-| | `/api/ahead/driver/warnings` | `GET` | Published RDS driver warnings |
+| | `/api/ahead/driver/warnings` | `GET` | Published **RDS** driver warnings |
 | **Navigation & Sim** | `/api/ahead/navigation/sessions` | `GET`, `POST` | Create/list driver navigation sessions |
 | | `/api/ahead/navigation/sessions/[sessionId]` | `GET`, `PATCH` | Read session / update GPS position & re-match hazards |
 | | `/api/ahead/navigation/sessions/[sessionId]/end` | `POST` | Close navigation session |
 | | `/api/ahead/navigation/warnings` | `GET`, `POST` | Fetch or acknowledge route warnings |
-| | `/api/ahead/delivery/stream` | `GET` | Server-Sent Events (SSE) real-time push stream |
+| | `/api/ahead/delivery/stream` | `GET` | Server-Sent Events (SSE) real-time push stream (`60 ms` debounce) |
 | | `/api/ahead/demo/scenarios` | `GET` | List 5 simulation scenarios |
-| | `/api/ahead/demo/runs` | `GET`, `POST` | Snapshot or start coordinated simulation run |
+| | `/api/ahead/demo/runs` | `GET`, `POST` | Snapshot (`50.9 ms` cached) or start coordinated simulation run (`1×/2×/4×`) |
 | | `/api/ahead/demo/runs/[runId]` | `GET` | Specific run status |
 | | `/api/ahead/demo/runs/[runId]/[action]` | `POST` | `pause`, `resume`, `stop`, or `reset` run |
 | | `/api/ahead/demo/runs/[runId]/timeline` | `GET` | Chronological trace events |
 | | `/api/ahead/hazards` | `GET`, `POST` | List/create hazard candidates |
 | | `/api/ahead/hazards/[hazardId]/decision` | `POST` | Operator approve/dismiss/resolve decision |
-| **Corridor & CV** | `/api/ahead/cameras/[cameraId]/clip` | `GET`, `POST`, `DELETE` | Upload/fetch/delete camera clips (S3 or local fallback) |
+| **Corridor & CV** | `/api/ahead/cameras/[cameraId]/clip` | `GET`, `POST`, `DELETE` | Upload/fetch/delete camera clips (**Amazon S3** or local fallback) |
 | | `/api/ahead/cameras/[cameraId]/analyze` | `GET`, `POST`, `PATCH` | Run/check YOLOv8 + OpenCV video analysis |
 | | `/api/ahead/cameras/[cameraId]/evidence/[jobId]/[filename]` | `GET` | Serve annotated evidence frame |
 | | `/api/ahead/corridors` | `GET`, `POST` | List/create 3-camera corridor sessions |
@@ -314,56 +396,48 @@ sequenceDiagram
 
 ```text
 SYGNAL/
+├── docs/screenshots/                         # 17 live captured screenshots embedded above
 ├── backend/
 │   ├── db/
-│   │   ├── schema.sql                        # 14 PostgreSQL tables (RDS)
+│   │   ├── schema.sql                        # 14 core PostgreSQL tables (Amazon RDS)
 │   │   ├── seed.sql                          # NH-XX corridor, zones & cameras seed
 │   │   └── migrations/
-│   │       └── 001_navigation_simulation.sql # Navigation sessions & simulation tables
+│   │       └── 001_navigation_simulation.sql # 4 navigation & simulation tables
 │   ├── lambda/detector/
 │   │   ├── index.mjs                         # AWS Lambda sudden-stop detector + DynamoDB
-│   │   ├── setup-own-account.sh              # Helper script for provisioning your own AWS account
-│   │   └── test.mjs                          # Detector unit tests
+│   │   ├── setup-own-account.sh              # 4-step CloudShell provisioning script
+│   │   └── test.mjs                          # Detector unit tests (5/5 passing)
 │   ├── main.py                               # FastAPI service wrapping video_analyzer.py
 │   ├── video_analyzer.py                     # OpenCV + YOLOv8 frame sampling & tracking worker
 │   ├── requirements.txt                      # Python dependencies
-│   ├── SETUP_AWS_AND_N8N.md                  # Detailed AWS + n8n + Telegram setup guide
-│   ├── DEMO_RUNBOOK.md                       # Demo operator runbook
-│   └── AHEAD_PLAN.md                         # Architecture & planning notes
+│   └── SETUP_AWS_AND_N8N.md                  # Detailed AWS + n8n + Telegram setup guide
 ├── frontend/
 │   ├── public/
+│   │   ├── aws/                              # AWS service SVG icons for AwsStack diagram
 │   │   ├── draco/                            # Draco WASM mesh decoders
 │   │   ├── models/                           # Third-party 3D assets (GLB)
 │   │   └── voice/                            # Pre-generated english.mp3 & hindi.mp3 fallbacks
 │   ├── src/
 │   │   ├── app/                              # Next.js 16 App Router pages & API routes
-│   │   ├── components/                       # Landing 3D components + ahead/ control room & driver HUD
-│   │   │   └── ahead/
-│   │   │       ├── DriverLiveMap.tsx         # Keyless Leaflet map (Satellite/OSM/Dark/Streets)
-│   │   │       ├── DriverNavigationClient.tsx# Full driver cockpit, OSRM nav, weather & safe stops
-│   │   │       ├── driver-cockpit.css        # Obsidian & signal-red cockpit stylesheet
-│   │   │       ├── WeatherIntelligenceClient.tsx # Gauges, 12h Open-Meteo charts & Groq safety brief
-│   │   │       ├── CorridorWorkspace.tsx     # 3-camera upload, CV analysis & operator actions
-│   │   │       ├── RoadWall.tsx              # Animated night-highway Control Room canvas
-│   │   │       ├── AccidentPopup.tsx         # Full-screen accident alarm & timeline
-│   │   │       ├── ControlShell.tsx          # Dark control room shell & nav
-│   │   │       ├── LiveDemoControlRoom.tsx   # Synchronized simulation console
-│   │   │       ├── CorridorVectorMap.tsx     # Offline SVG schematic corridor map
-│   │   │       ├── HighwayMap.tsx            # Mappls SDK operations map
-│   │   │       ├── SystemTracePanel.tsx      # Live "How AHEAD Works" event trace
-│   │   │       └── AccessDenied.tsx          # Theme-matched 403 RBAC screen
-│   │   ├── data/                             # Seed topology & team metadata
-│   │   └── lib/ahead/                        # Core engines (route matching, hazard engine, DB, S3, Groq, SSE)
-│   ├── .env.example                          # Environment variable template
-│   ├── next.config.ts
-│   └── package.json
-├── AWS_SETUP_OWN_ACCOUNT.md                  # Provisioning Lambda/DynamoDB/Polly on your own AWS account
+│   │   ├── components/
+│   │   │   ├── AwsStack.tsx                  # Landing "Built on AWS." animated pipeline
+│   │   │   └── ahead/                        # Control room, weather, corridor & driver HUD
+│   │   └── lib/ahead/
+│   │       ├── accident.ts                   # AWS Lambda invocation + local fallback
+│   │       ├── detector-credentials.ts       # Isolated AHEAD_DETECTOR_* credential loader
+│   │       ├── db.ts                         # Amazon RDS PostgreSQL SSL pool
+│   │       ├── s3.ts                         # Amazon S3 client (Amplify STS-safe)
+│   │       ├── repository.ts                 # Durable RDS repository + topology cache
+│   │       ├── operations-store.ts           # Async RDS write-through + SSE memory mirror
+│   │       ├── simulation-service.ts         # 150 ms tick coordinated simulation engine
+│   │       ├── route-matching.ts             # 7-gate direction-aware matcher
+│   │       ├── hazard-engine.ts              # Correlation & lifecycle manager
+│   │       └── groq-engine.ts                # Groq LLM safety reasoning
+│   └── .env.example                          # Environment variable template
+├── AWS_SETUP_OWN_ACCOUNT.md                  # Provisioning Lambda/DynamoDB/Polly in your AWS account
 ├── CREDITS.md                                # 3D asset creators & licences
-├── DEMO_FLOW.md                              # Detailed demo recording flow & live-mode notes
-├── HANDOVER.md                               # Engineering handover notes
+├── DEMO_FLOW.md                              # Recording flow, live-mode & Amplify notes
 ├── RECORDING_SETUP.md                        # Recording checklist for another laptop
-├── SYGNAL_PROJECT_STATUS.md                  # Integration status & known gaps
-├── recording-guide.html                      # Interactive voiceover & recording guide
 └── README.md
 ```
 
@@ -389,15 +463,6 @@ Open **http://localhost:3001**.
 
 > **Zero-key quick start:** `/`, `/intro`, `/fog-test`, and `/driver` (real Satellite/OSM maps, Nominatim search, OSRM turn-by-turn routing, Open-Meteo live fog alerts, and safe pull-over stops) work immediately **even without setting any API keys**.
 
-### Optional Python Computer Vision Worker (`backend/`)
-
-```bash
-python3 -m venv backend/.venv
-backend/.venv/bin/pip install -r backend/requirements.txt
-# Run standalone FastAPI worker if hosting separately:
-uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000
-```
-
 ### Demo Accounts (`/login`)
 All manual sign-ins use demo password `ahead-demo-login` (or click any quick-select card):
 - `admin@ahead.demo` — Highway Control Room Admin (all zones `A, B, C`)
@@ -415,9 +480,11 @@ Configure inside `frontend/.env.local` (gitignored via `.env*`). See [`frontend/
 | --- | --- | --- |
 | `AHEAD_SESSION_SECRET` | Prod | HMAC signing secret for HTTP-only session cookies (`>= 16` chars in prod) |
 | `NEXT_PUBLIC_AHEAD_DEMO_MODE` | Optional | Set `true` to enable quick-select demo accounts & demo simulation controls |
-| `DATABASE_URL` | Optional | Amazon RDS PostgreSQL connection string (falls back to in-memory store when unset) |
-| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET` | Optional | Amazon S3 video/evidence storage & Polly voice calls |
-| `AHEAD_DETECTOR_FUNCTION`, `AHEAD_DETECTOR_PROFILE`, `AHEAD_DETECTOR_REGION` | Optional | AWS Lambda detector (`sygnal-detector`); clear function name to run locally in-app |
+| `DATABASE_URL` | Optional | **Amazon RDS PostgreSQL** SSL connection string (falls back to in-memory store when unset) |
+| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET` | Optional | **Amazon S3** camera clip storage (`S3_*` / `AHEAD_S3_*` also supported for Amplify isolation) |
+| `AHEAD_DETECTOR_FUNCTION`, `AHEAD_DETECTOR_REGION`, `AHEAD_DETECTOR_PROFILE` | Optional | **AWS Lambda** (`sygnal-detector`) & **Amazon Polly** (`ap-south-1`); clear function name to detect in-app |
+| `AHEAD_DETECTOR_ACCESS_KEY_ID`, `AHEAD_DETECTOR_SECRET_ACCESS_KEY` | Hosting | Least-privilege IAM keys for `sygnal-recorder` (deliberately non-`AWS_*` for Amplify safety) |
+| `ALERTS_TABLE` | Lambda | **Amazon DynamoDB** table name (defaults to `sygnal-alerts`) |
 | `N8N_AUTHORITY_WEBHOOK_URL`, `N8N_DRIVER_WEBHOOK_URL`, `N8N_WEBHOOK_SECRET` | Optional | n8n Cloud webhooks sending real-time Telegram alerts |
 | `OPENWEATHER_API_KEY`, `AHEAD_WEATHER_TTL_SEC` | Optional | Zone weather observations on `/dashboard/weather` & `/dashboard/corridor` |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Optional | Groq LLM reasoning (`openai/gpt-oss-120b`) |
@@ -428,45 +495,44 @@ Configure inside `frontend/.env.local` (gitignored via `.env*`). See [`frontend/
 
 ## 12. AWS, Database & Automation Setup
 
-- **PostgreSQL Schema & Seed:**
+- **Amazon RDS PostgreSQL Schema & Seed (18 tables):**
   ```bash
   psql "$DATABASE_URL" -f backend/db/schema.sql
   psql "$DATABASE_URL" -f backend/db/seed.sql
   psql "$DATABASE_URL" -f backend/db/migrations/001_navigation_simulation.sql
   ```
-- **AWS Lambda Detector + DynamoDB + Polly:** Follow [`AWS_SETUP_OWN_ACCOUNT.md`](AWS_SETUP_OWN_ACCOUNT.md) and [`backend/lambda/detector/setup-own-account.sh`](backend/lambda/detector/setup-own-account.sh).
+- **AWS Lambda (`sygnal-detector`), DynamoDB (`sygnal-alerts`) & Polly (`sygnal-recorder`):** Run [`backend/lambda/detector/setup-own-account.sh`](backend/lambda/detector/setup-own-account.sh) in AWS CloudShell (`ap-south-1`), following [`AWS_SETUP_OWN_ACCOUNT.md`](AWS_SETUP_OWN_ACCOUNT.md).
 - **n8n + Telegram Workflows:** Follow [`backend/SETUP_AWS_AND_N8N.md`](backend/SETUP_AWS_AND_N8N.md).
 - **Video Recording & Live Demo Flow:** See [`DEMO_FLOW.md`](DEMO_FLOW.md), [`RECORDING_SETUP.md`](RECORDING_SETUP.md), and [`recording-guide.html`](recording-guide.html).
 
 ---
 
-## 13. Verification & Smoke Tests
-
-Run static verification from `frontend/`:
+## 13. Verification, Performance & Smoke Tests
 
 ```bash
+# Static checks from frontend/
 cd frontend
 npx tsc --noEmit   # TypeScript check
 npm run lint       # ESLint check
 npm run build      # Production build
-```
 
-Run Lambda detector unit tests:
-
-```bash
+# Lambda detector unit tests (from repo root)
 node backend/lambda/detector/test.mjs
 ```
 
-### Live Localhost Verification Snapshot (`http://localhost:3001`, branch `main` @ `4c3bcd9`)
-- **All 17 app routes returned HTTP `200`:** `/`, `/intro`, `/fog-test`, `/fog-test/setup`, `/driver`, `/login`, `/dashboard`, `/dashboard/incidents`, `/dashboard/corridor`, `/dashboard/weather`, `/dashboard/map`, `/dashboard/demo`, `/dashboard/accident`, `/dashboard/history`, `/dashboard/risk`, `/dashboard/recommendations`, `/dashboard/settings`.
-- **Database persistence:** `persistenceMode: "rds_postgresql"` (live RDS connection active).
-- **Search API (`/api/ahead/map/search?q=Sakchi`):** `nominatim_osm` → `Sakchi`.
-- **Routing API (`/api/ahead/map/route`):**
-  - Real street route (Delhi → Noida): `osrm`, `40` turn-by-turn steps, `1` alternate route.
-  - Demo corridor (NH-XX): `1` simulated alternate bypass route.
-- **Safe Stops API (`/api/ahead/safety/stops`):** `6` real OSM stops (`demo=false`, Sakchi) and `5` NH-XX demo bays (`demo=true`).
-- **Live Route Weather API (`/api/ahead/weather/route`):** `Open-Meteo (Live)` (`16°C`, `5620 m` visibility).
-- **Simulation Scenarios (`/api/ahead/demo/scenarios`):** `5` scenarios loaded.
+### Verified Live Localhost Results (`http://localhost:3001`, branch `main` @ `6e9aec0`)
+- **All 17 app routes returned HTTP `200`.**
+- **AWS integrations confirmed live in-app (`/dashboard/settings`):** `Amazon RDS PostgreSQL: Connected` (`persistenceMode: "rds_postgresql"`), `Amazon S3 Video Storage: Connected (aws-winter-hack)`.
+- **Lambda detector unit tests (`backend/lambda/detector/test.mjs`):** `5/5` passed (`crash` triggers alert; `normal traffic`, `one car stops`, `parked cars`, `stops far apart` ignored).
+- **Driver live demo performance upgrade (`6e9aec0`):**
+  - `GET /api/ahead/demo/runs`: **`2,498 ms` → `50.9 ms`** (decoupled from synchronous cross-region RDS writes).
+  - Live **`4×` simulation speed**: `6.23 s` simulated in `1.5 s` real time with `150 ms` server ticks, `60 ms` SSE debounce, and `requestAnimationFrame` smooth glide.
+- **Keyless Geo & Weather APIs:**
+  - `/api/ahead/map/search?q=Sakchi` → `nominatim_osm` (`Sakchi`).
+  - `/api/ahead/map/route` (Delhi → Sakchi) → `osrm`, `1,231 km`, `51` turn-by-turn steps, `1` alternate route.
+  - `/api/ahead/safety/stops` → `6` live Sakchi stops (`demo=false`) & `5` NH-XX demo bays (`demo=true`).
+  - `/api/ahead/weather/route` → `Open-Meteo (Live)`.
+  - `/api/ahead/demo/scenarios` → `5` scenarios loaded.
 
 ---
 
@@ -474,16 +540,18 @@ node backend/lambda/detector/test.mjs
 
 - **Telecom cell-broadcast integration:** Currently simulated visually and delivered via Telegram (`n8n`) for live demos; real cell-tower broadcast requires telecom carrier partnership.
 - **Live cluster detection on arbitrary city roads:** Outside the NH-XX simulation corridor and uploaded CCTV clips, live collision/queue detection requires a real-time source (multi-user crowd GPS probes, live traffic/incident API, or RTSP camera feeds).
-- **Public geo/weather rate limits:** Public OSRM and Nominatim instances are suitable for demos and light usage; production traffic should use self-hosted instances or dedicated routing/geocoding tiers.
-- **S3 IAM permissions & ephemeral local fallback:** When the IAM user lacks `s3:PutObject`, video clips fall back to local `/tmp` storage while metadata persists in RDS.
-- **Auth hardening:** `/login` currently validates demo accounts via HMAC-signed cookies rather than a PostgreSQL `users` table or Amazon Cognito / SSO.
-- **NH-XX demo coordinates:** Demo cameras/segments are seeded straight-line coordinates (`km 10–46`), not snapped to curved road geometry.
+- **Planned AWS pipeline services:** `AWS IoT Core`, `Amazon Kinesis`, `Amazon EventBridge`, and `Amazon Location Service` are shown as **Planned** for production telemetry scale.
+- **Public geo/weather rate limits:** Public OSRM and Nominatim instances suit demos and light usage; production traffic should use self-hosted instances or dedicated routing/geocoding tiers.
+- **S3 IAM permissions & local fallback:** When running without `s3:PutObject` permission on an environment, clips gracefully fall back to local `/tmp` storage while metadata stays in RDS.
+- **Auth hardening:** `/login` validates demo accounts via HMAC-signed cookies rather than a PostgreSQL `users` table or Amazon Cognito / SSO.
 - **3D asset verification:** Confirm the Ferrari 458 Italia Sketchfab licence manually (see [`CREDITS.md`](CREDITS.md)).
 
 ---
 
 ## 15. Team & Credits
 
-- **Technical Lead:** Dev Chalana
-- **Team Members:** Raunak Srivastava, Saima Akhtar, Roushan Kumar
+- **Raunak Srivastava** — Team Lead
+- **Dev Chalana** — Technical Architect · AWS
+- **Saima Akhtar** — Core Designer · Developer
+- **Roushan Kumar** — Backend · AWS
 - **3D Assets & Licences:** See [`CREDITS.md`](CREDITS.md).
