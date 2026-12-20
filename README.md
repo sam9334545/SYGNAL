@@ -12,8 +12,11 @@ Built for **WeMakeDevs × AWS Winter Hacks**
 [![Amazon S3](https://img.shields.io/badge/Amazon-S3_Video_Storage-569A31?style=flat-square&logo=amazons3&logoColor=white)](#how--where-aws-is-used)
 [![Amazon Polly](https://img.shields.io/badge/Amazon-Polly_EN%2FHI_Voice-00A4A6?style=flat-square&logo=amazonwebservices&logoColor=white)](#how--where-aws-is-used)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16_App_Router-000000?style=flat-square&logo=nextdotjs&logoColor=white)](#6-technology-stack)
+[![Watch Demo on YouTube](https://img.shields.io/badge/YouTube-Watch_Full_Demo-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=M2sf0mwvx34)
 
 ![SYGNAL Landing Hero](docs/screenshots/01-landing-editorial.jpg)
+
+**Demo Video:** [Watch SYGNAL End-to-End Demo on YouTube](https://www.youtube.com/watch?v=M2sf0mwvx34)
 
 </div>
 
