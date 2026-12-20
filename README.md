@@ -13,7 +13,7 @@ Built for **WeMakeDevs × AWS Winter Hacks**
 [![Amazon Polly](https://img.shields.io/badge/Amazon-Polly_EN%2FHI_Voice-00A4A6?style=flat-square&logo=amazonwebservices&logoColor=white)](#how--where-aws-is-used)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16_App_Router-000000?style=flat-square&logo=nextdotjs&logoColor=white)](#6-technology-stack)
 
-![SYGNAL Landing Hero](docs/screenshots/01-landing.png)
+![SYGNAL Landing Hero](docs/screenshots/01-landing-editorial.jpg)
 
 </div>
 
