@@ -6,6 +6,7 @@ import {
   pauseSimulation,
   resetSimulation,
   resumeSimulation,
+  setSimulationSpeed,
   stopSimulation,
 } from "@/lib/ahead/simulation-service";
 
@@ -37,6 +38,11 @@ export async function POST(
     const run = await stopSimulation(runId);
     if (!run) return NextResponse.json({ error: "Run not found." }, { status: 404 });
     return NextResponse.json({ run, trace: listTraceForRun(runId) });
+  }
+  if (action === "speed") {
+    const body = (await request.json().catch(() => ({}))) as { speed?: number };
+    const speed = setSimulationSpeed(Number(body.speed));
+    return NextResponse.json({ speed });
   }
   if (action === "reset") {
     const body = (await request.json().catch(() => ({}))) as { scenarioId?: string };

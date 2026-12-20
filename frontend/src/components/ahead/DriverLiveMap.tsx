@@ -265,6 +265,9 @@ export default function DriverLiveMap({
   const safeStopLayerRef = useRef<LType.LayerGroup | null>(null);
   const hazardLayerRef = useRef<LType.LayerGroup | null>(null);
   const vehicleLayerRef = useRef<LType.LayerGroup | null>(null);
+  const vehicleMarkerRef = useRef<LType.Marker | null>(null);
+  const accuracyCircleRef = useRef<LType.Circle | null>(null);
+  const lastPanMsRef = useRef<number>(0);
 
   const [mapReady, setMapReady] = useState(false);
   const [mapZoom, setMapZoom] = useState(11);
@@ -414,6 +417,8 @@ export default function DriverLiveMap({
       safeStopLayerRef.current = null;
       hazardLayerRef.current = null;
       vehicleLayerRef.current = null;
+      vehicleMarkerRef.current = null;
+      accuracyCircleRef.current = null;
     };
   }, []);
 
@@ -877,64 +882,99 @@ export default function DriverLiveMap({
     }
   }, [mapReady, activeHazards, warningDistBySegment]);
 
-  // Render live rotating vehicle arrow + optional GPS accuracy ring + smart auto-follow
+  // Reuse live rotating vehicle marker & throttle smooth panning (no layer teardown jitter!)
   useEffect(() => {
     const layer = vehicleLayerRef.current;
     const map = mapRef.current;
     const L = leafletRef.current;
     if (!mapReady || !layer || !map || !L) return;
 
-    layer.clearLayers();
-    if (!vehiclePosition) return;
+    if (!vehiclePosition) {
+      if (vehicleMarkerRef.current) {
+        layer.removeLayer(vehicleMarkerRef.current);
+        vehicleMarkerRef.current = null;
+      }
+      if (accuracyCircleRef.current) {
+        layer.removeLayer(accuracyCircleRef.current);
+        accuracyCircleRef.current = null;
+      }
+      return;
+    }
 
     if (!isSimulated && typeof gpsAccuracyMeters === "number" && gpsAccuracyMeters > 5) {
-      L.circle([vehiclePosition.lat, vehiclePosition.lng], {
-        radius: Math.min(gpsAccuracyMeters, 250),
-        color: "#e10600",
-        weight: 1,
-        opacity: 0.35,
-        fillColor: "#e10600",
-        fillOpacity: 0.1,
-      }).addTo(layer);
+      const radius = Math.min(gpsAccuracyMeters, 250);
+      if (accuracyCircleRef.current) {
+        accuracyCircleRef.current.setLatLng([vehiclePosition.lat, vehiclePosition.lng]);
+        accuracyCircleRef.current.setRadius(radius);
+      } else {
+        accuracyCircleRef.current = L.circle([vehiclePosition.lat, vehiclePosition.lng], {
+          radius,
+          color: "#ef1200",
+          weight: 1,
+          opacity: 0.35,
+          fillColor: "#ef1200",
+          fillOpacity: 0.1,
+        }).addTo(layer);
+      }
+    } else if (accuracyCircleRef.current) {
+      layer.removeLayer(accuracyCircleRef.current);
+      accuracyCircleRef.current = null;
     }
 
-    const navArrow = L.divIcon({
-      className: "sygnal-vehicle-arrow",
-      html: `<div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;">
-        <div style="position:absolute;inset:2px;border-radius:9999px;background:rgba(21,18,15,0.2);border:1.5px solid rgba(255,255,255,0.65);"></div>
-        <div style="transform:rotate(${Math.round(vehicleHeadingDeg)}deg);transition:transform 280ms ease;width:30px;height:30px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-            <path d="M14 2L24 23L14 18.2L4 23L14 2Z" fill="#15120f" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
-            <path d="M14 5.5L19.5 18L14 15.2L8.5 18L14 5.5Z" fill="#e10600"/>
-          </svg>
-        </div>
-      </div>`,
-      iconSize: [42, 42],
-      iconAnchor: [21, 21],
-    });
-
-    const marker = L.marker([vehiclePosition.lat, vehiclePosition.lng], {
-      icon: navArrow,
-      zIndexOffset: 1000,
-    }).addTo(layer);
-
-    if (vehicleLabel) {
-      marker.bindTooltip(escapeHtml(vehicleLabel), {
-        direction: "top",
-        offset: [0, -20],
-        permanent: false,
+    if (!vehicleMarkerRef.current) {
+      const navArrow = L.divIcon({
+        className: "sygnal-vehicle-arrow",
+        html: `<div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;">
+          <div style="position:absolute;inset:2px;border-radius:9999px;background:rgba(21,18,15,0.22);border:1.5px solid rgba(255,255,255,0.65);"></div>
+          <div class="sygnal-arrow-rot" style="transform:rotate(${Math.round(vehicleHeadingDeg)}deg);transition:transform 220ms linear;width:30px;height:30px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <path d="M14 2L24 23L14 18.2L4 23L14 2Z" fill="#15120f" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M14 5.5L19.5 18L14 15.2L8.5 18L14 5.5Z" fill="#ef1200"/>
+            </svg>
+          </div>
+        </div>`,
+        iconSize: [42, 42],
+        iconAnchor: [21, 21],
       });
+
+      const marker = L.marker([vehiclePosition.lat, vehiclePosition.lng], {
+        icon: navArrow,
+        zIndexOffset: 1000,
+      }).addTo(layer);
+
+      if (vehicleLabel) {
+        marker.bindTooltip(escapeHtml(vehicleLabel), {
+          direction: "top",
+          offset: [0, -20],
+          permanent: false,
+        });
+      }
+      vehicleMarkerRef.current = marker;
+    } else {
+      vehicleMarkerRef.current.setLatLng([vehiclePosition.lat, vehiclePosition.lng]);
+      const el = vehicleMarkerRef.current.getElement();
+      const rot = el?.querySelector(".sygnal-arrow-rot") as HTMLElement | null;
+      if (rot) {
+        rot.style.transform = `rotate(${Math.round(vehicleHeadingDeg)}deg)`;
+      }
+      if (vehicleLabel) {
+        vehicleMarkerRef.current.setTooltipContent(escapeHtml(vehicleLabel));
+      }
     }
 
+    const nowMs = Date.now();
     if (isNavigating && !prevNavigatingRef.current) {
       setFollowVehicle(true);
+      lastPanMsRef.current = nowMs;
       map.setView([vehiclePosition.lat, vehiclePosition.lng], Math.max(map.getZoom(), 13), {
         animate: true,
       });
-    } else if (followVehicle && isNavigating) {
-      map.setView([vehiclePosition.lat, vehiclePosition.lng], map.getZoom(), {
+    } else if (followVehicle && isNavigating && nowMs - lastPanMsRef.current >= 220) {
+      lastPanMsRef.current = nowMs;
+      map.panTo([vehiclePosition.lat, vehiclePosition.lng], {
         animate: true,
-        duration: 0.45,
+        duration: 0.22,
+        noMoveStart: true,
       });
     }
     prevNavigatingRef.current = isNavigating;

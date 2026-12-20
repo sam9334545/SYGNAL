@@ -30,7 +30,9 @@ import type { DriverRouteSession, SimulationRun } from "@/lib/ahead/types";
 interface ClockState {
   timer: ReturnType<typeof setInterval> | null;
   lastWallMs: Map<string, number>;
+  lastPersistMs: Map<string, number>;
   ticking: Set<string>;
+  speedMultiplier: number;
 }
 
 declare global {
@@ -42,10 +44,29 @@ function getClock(): ClockState {
     globalThis.__aheadSimClock = {
       timer: null,
       lastWallMs: new Map(),
+      lastPersistMs: new Map(),
       ticking: new Set(),
+      speedMultiplier: 2,
     };
   }
+  if (!globalThis.__aheadSimClock.lastPersistMs) {
+    globalThis.__aheadSimClock.lastPersistMs = new Map();
+  }
+  if (!globalThis.__aheadSimClock.speedMultiplier) {
+    globalThis.__aheadSimClock.speedMultiplier = 2;
+  }
   return globalThis.__aheadSimClock;
+}
+
+export function setSimulationSpeed(speed: number): number {
+  const allowed = [1, 2, 4];
+  const next = allowed.includes(speed) ? speed : 2;
+  getClock().speedMultiplier = next;
+  return next;
+}
+
+export function getSimulationSpeed(): number {
+  return getClock().speedMultiplier;
 }
 
 function ensureClockRunning(): void {
@@ -64,7 +85,7 @@ function ensureClockRunning(): void {
       clearInterval(clock.timer);
       clock.timer = null;
     }
-  }, 1000);
+  }, 150);
   if (typeof clock.timer.unref === "function") {
     clock.timer.unref();
   }
@@ -286,7 +307,7 @@ export async function tickRun(runId: string): Promise<SimulationRun | null> {
 
     const nowMs = Date.now();
     const lastMs = clock.lastWallMs.get(runId) ?? nowMs;
-    const dt = Math.max(0, Math.min(5, (nowMs - lastMs) / 1000));
+    const dt = Math.max(0, Math.min(5, ((nowMs - lastMs) / 1000) * clock.speedMultiplier));
     clock.lastWallMs.set(runId, nowMs);
 
     run.simulationTimeSeconds = Math.min(
@@ -392,7 +413,11 @@ export async function tickRun(runId: string): Promise<SimulationRun | null> {
       });
     }
 
-    await saveSimulationRun(run);
+    const lastPersist = clock.lastPersistMs.get(runId) ?? 0;
+    if (run.status !== "running" || nowMs - lastPersist >= 2000) {
+      clock.lastPersistMs.set(runId, nowMs);
+      await saveSimulationRun(run);
+    }
     broadcastRun(run);
     return run;
   } finally {

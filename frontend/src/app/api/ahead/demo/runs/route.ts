@@ -12,6 +12,7 @@ import {
 import { canAccessControlRoom } from "@/lib/ahead/scope";
 import {
   getActiveOrLatestSimulation,
+  setSimulationSpeed,
   startSimulation,
 } from "@/lib/ahead/simulation-service";
 import {
@@ -64,14 +65,22 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { scenarioId?: string; idempotencyKey?: string } = {};
+  let body: { scenarioId?: string; idempotencyKey?: string; speed?: number } = {};
   try {
-    body = (await request.json()) as { scenarioId?: string; idempotencyKey?: string };
+    body = (await request.json()) as {
+      scenarioId?: string;
+      idempotencyKey?: string;
+      speed?: number;
+    };
   } catch {
     return NextResponse.json(
       { error: "Request body must be valid JSON." },
       { status: 400 }
     );
+  }
+
+  if (typeof body.speed === "number") {
+    setSimulationSpeed(body.speed);
   }
 
   const scenarioId = body.scenarioId?.trim() || "fog_and_traffic_slowdown";

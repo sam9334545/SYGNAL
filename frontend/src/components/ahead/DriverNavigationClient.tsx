@@ -310,6 +310,7 @@ export default function DriverNavigationClient({
 }: DriverNavigationClientProps) {
   const [scenarios, setScenarios] = useState<SimulationScenario[]>([]);
   const [selectedScenarioId, setSelectedScenarioId] = useState("fog_and_traffic_slowdown");
+  const [simSpeed, setSimSpeed] = useState<1 | 2 | 4>(2);
 
   const [mapView, setMapView] = useState<"real" | "schematic">("real");
   const [query, setQuery] = useState("");
@@ -438,7 +439,7 @@ export default function DriverNavigationClient({
       refreshTimer = setTimeout(() => {
         refreshTimer = null;
         if (!closed) void syncFromServer();
-      }, 450);
+      }, 60);
     };
 
     const startPoll = () => {
@@ -446,7 +447,7 @@ export default function DriverNavigationClient({
       if (poll) return;
       poll = setInterval(() => {
         if (!closed) void syncFromServer();
-      }, 2200);
+      }, 1000);
     };
 
     try {
@@ -887,6 +888,7 @@ export default function DriverNavigationClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           scenarioId: selectedScenarioId,
+          speed: simSpeed,
           idempotencyKey: `driver-${selectedScenarioId}-${Date.now()}`,
         }),
       });
@@ -900,6 +902,23 @@ export default function DriverNavigationClient({
       setError("Network error while starting simulation. Please retry.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleSpeedChange(next: 1 | 2 | 4) {
+    setSimSpeed(next);
+    if (!activeRun) return;
+    try {
+      await fetch(
+        `/api/ahead/demo/runs/${encodeURIComponent(activeRun.simulationRunId)}/speed`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ speed: next }),
+        }
+      );
+    } catch {
+      // keep local selection
     }
   }
 
@@ -980,11 +999,62 @@ export default function DriverNavigationClient({
     [usePreviewCursor, displayedRoutePath, previewProgress]
   );
 
-  const vehiclePos: GeoCoord | null = useMemo(() => {
+  const targetVehiclePos: GeoCoord | null = useMemo(() => {
     if (locationMode === "live" && liveGpsPos) return liveGpsPos;
     if (previewSample) return previewSample.position;
     return activeSession?.currentPosition ?? activeRun?.currentPosition ?? null;
   }, [locationMode, liveGpsPos, previewSample, activeSession, activeRun]);
+
+  // Smooth 60fps client-side glide between simulation server updates
+  const [smoothedPos, setSmoothedPos] = useState<GeoCoord | null>(null);
+  const smoothPosRef = useRef<GeoCoord | null>(null);
+  const targetPosRef = useRef<GeoCoord | null>(null);
+
+  useEffect(() => {
+    targetPosRef.current = targetVehiclePos;
+    if (!targetVehiclePos) {
+      smoothPosRef.current = null;
+      return;
+    }
+    if (!smoothPosRef.current || (locationMode === "live" && liveGpsPos)) {
+      smoothPosRef.current = targetVehiclePos;
+      return;
+    }
+  }, [targetVehiclePos, locationMode, liveGpsPos]);
+
+  useEffect(() => {
+    if (locationMode !== "simulation" || activeRun?.status !== "running" || previewSample) {
+      return;
+    }
+    let rafId = 0;
+    const step = () => {
+      const target = targetPosRef.current;
+      const cur = smoothPosRef.current;
+      if (target && cur) {
+        const dLat = target.lat - cur.lat;
+        const dLng = target.lng - cur.lng;
+        if (Math.abs(dLat) > 0.000002 || Math.abs(dLng) > 0.000002) {
+          const next: GeoCoord = {
+            lat: cur.lat + dLat * 0.24,
+            lng: cur.lng + dLng * 0.24,
+          };
+          smoothPosRef.current = next;
+          setSmoothedPos(next);
+        }
+      } else if (target) {
+        smoothPosRef.current = target;
+        setSmoothedPos(target);
+      }
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [locationMode, activeRun?.status, previewSample]);
+
+  const vehiclePos: GeoCoord | null =
+    locationMode === "simulation" && activeRun?.status === "running" && !previewSample && smoothedPos
+      ? smoothedPos
+      : targetVehiclePos;
 
   const vehicleHeading =
     (locationMode === "live" && liveGpsHeading !== null ? liveGpsHeading : null) ??
@@ -1661,6 +1731,23 @@ export default function DriverNavigationClient({
                   ))
                 )}
               </select>
+
+              <div className="inline-flex rounded-full border border-white/15 bg-[#12151c] p-0.5" role="group" aria-label="Simulation speed">
+                {([1, 2, 4] as const).map((sp) => (
+                  <button
+                    key={sp}
+                    type="button"
+                    onClick={() => void handleSpeedChange(sp)}
+                    className={`rounded-full px-2 py-1 text-[10px] font-bold transition ${
+                      simSpeed === sp
+                        ? "bg-[#ef1200] text-white"
+                        : "text-[#c8cdd6] hover:text-white"
+                    }`}
+                  >
+                    {sp}×
+                  </button>
+                ))}
+              </div>
 
               <button
                 type="button"

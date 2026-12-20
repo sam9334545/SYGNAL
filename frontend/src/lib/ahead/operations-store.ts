@@ -65,18 +65,16 @@ export function getPersistenceMode(): "rds_postgresql" | "local_memory_fallback"
 }
 
 /**
- * Best-effort write-through to existing RDS PostgreSQL schema (migration 001).
- * Swallows only missing-table/offline errors after returning false so local demo
- * keeps honest persistenceMode reporting without crashing the UI.
+ * Best-effort async write-through to existing RDS PostgreSQL schema (migration 001).
+ * Dispatches in the background so remote cross-region DB latency never blocks
+ * real-time simulation ticks or SSE delivery; in-memory state is always immediate.
  */
 async function tryRdsQuery(sql: string, params: unknown[]): Promise<boolean> {
   if (!isDatabaseConfigured()) return false;
-  try {
-    await queryDb(sql, params);
-    return true;
-  } catch {
-    return false;
-  }
+  void queryDb(sql, params).catch(() => {
+    // Ignore missing-table / transient network errors in background flush
+  });
+  return true;
 }
 
 export async function saveRouteSession(session: DriverRouteSession): Promise<boolean> {
